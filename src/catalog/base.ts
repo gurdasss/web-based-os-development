@@ -28,4 +28,80 @@ export const base: BaseConfig = {
     BR2_PACKAGE_HOST_QEMU: true,
     BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE: true,
   },
+  // What that resolves to, from grounding/experiments/001-baseline.md (network: 004-no-dhcp.md).
+  layers: [
+    {
+      label: 'Userland',
+      parts: [
+        {
+          id: 'init',
+          label: 'Init system',
+          value: 'BusyBox init',
+          what: 'The first program the kernel starts. It runs the startup scripts, which start logging, the network and scheduled tasks, and then offers a login.',
+          options: { BR2_INIT_BUSYBOX: true },
+        },
+        {
+          id: 'shell',
+          label: 'Shell and tools',
+          value: 'BusyBox 1.37.0',
+          what: 'One small program that provides the command line and the everyday Unix commands.',
+          options: { BR2_PACKAGE_BUSYBOX: true, BR2_SYSTEM_BIN_SH_BUSYBOX: true },
+        },
+        {
+          id: 'rootfs',
+          label: 'Root filesystem',
+          value: 'ext2',
+          what: 'The 60 MiB disk image that holds every file of the system.',
+          options: { BR2_TARGET_ROOTFS_EXT2: true, BR2_TARGET_ROOTFS_EXT2_SIZE: '60M' },
+        },
+        {
+          id: 'network',
+          label: 'Network',
+          value: 'No address',
+          what: 'The kernel has a driver for the network card, so eth0 exists, but nothing gives it an address.',
+          options: {},
+        },
+      ],
+    },
+    {
+      label: 'C library',
+      parts: [
+        {
+          id: 'libc',
+          label: 'C library',
+          value: 'glibc 2.42',
+          what: 'The code programs share to ask the kernel for things such as files, memory and network access.',
+          options: { BR2_TOOLCHAIN_BUILDROOT_GLIBC: true },
+        },
+      ],
+    },
+    {
+      label: 'Kernel',
+      parts: [
+        {
+          id: 'kernel',
+          label: 'Linux kernel',
+          value: 'Linux 6.18.7',
+          what: 'Runs the hardware and shares it between programs. Configured here for the QEMU machine.',
+          options: {
+            BR2_LINUX_KERNEL: true,
+            BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE: '6.18.7',
+            BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE: 'board/qemu/x86_64/linux.config',
+          },
+        },
+      ],
+    },
+    {
+      label: 'Machine',
+      parts: [
+        {
+          id: 'machine',
+          label: 'Machine',
+          value: 'x86_64 PC in QEMU',
+          what: 'The computer this system is built for: a 64-bit PC emulated by QEMU. It has not been tried on physical hardware.',
+          options: { BR2_x86_64: true },
+        },
+      ],
+    },
+  ],
 }

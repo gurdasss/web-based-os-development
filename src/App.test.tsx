@@ -163,6 +163,15 @@ describe('editor', () => {
     expect(screen.queryByRole('button', { name: /Download/ })).toBeNull()
   })
 
+  it('shows the base system and what a block changes in it', () => {
+    edit(project({ blocks: [{ block: 'a', x: 0, y: 0 }] }))
+    const part = screen.getByRole('button', { name: /^Part/ })
+    expect(part.textContent).toContain('fancy')
+    fireEvent.mouseEnter(part)
+    expect(screen.getByText('Changed by Block A')).toBeDefined()
+    expect(screen.getByText('What the part is.')).toBeDefined()
+  })
+
   it('says when a project does not exist', () => {
     window.location.hash = '#/p/nope'
     render(<App catalog={fixtureCatalog} />)

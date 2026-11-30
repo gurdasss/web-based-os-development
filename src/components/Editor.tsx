@@ -121,7 +121,7 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
       />
       <aside className={styles.side} aria-label="Details">
         {notices.length > 0 && <ul className={styles.notices}>{notices.map((notice, i) => <li key={i}>{notice}</li>)}</ul>}
-        <DetailsPanel catalog={catalog} focus={focus} />
+        <DetailsPanel catalog={catalog} placed={arrangement.blocks} focus={focus} />
         <BuildPanel
           base={catalog.base}
           result={result}

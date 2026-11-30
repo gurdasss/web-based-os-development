@@ -16,6 +16,8 @@ export interface BlockDefinition {
   why: string
   /** The bounded set of Buildroot options this block stands for. */
   config: ConfigFragment
+  /** Parts of the base system this block alters, and what they become. */
+  changes?: readonly { part: string; value: string }[]
 }
 
 export interface ConnectionDefinition {
@@ -35,10 +37,22 @@ export interface Combination {
   evidence: string
 }
 
+/** Something every system has before any block is added. For display only; never exported. */
+export interface BasePart {
+  id: string
+  label: string
+  value: string
+  what: string
+  /** The options behind it, including ones that are Buildroot defaults rather than set in the base. */
+  options: ConfigFragment
+}
+
 export interface BaseConfig {
   buildrootVersion: string
   defconfigName: string
   config: ConfigFragment
+  /** The base system's layers, top to bottom. */
+  layers: readonly { label: string; parts: readonly BasePart[] }[]
 }
 
 export interface Catalog {

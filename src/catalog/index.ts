@@ -18,6 +18,7 @@ export const catalog: Catalog = {
         'The network driver alone does not give the system an address. Without one, eth0 exists but stays ' +
         'unconfigured, and services on this system cannot be reached from outside.',
       config: { BR2_SYSTEM_DHCP: 'eth0' },
+      changes: [{ part: 'network', value: 'Address by DHCP' }],
     },
     {
       id: 'dropbear',
@@ -40,6 +41,7 @@ export const catalog: Catalog = {
         'Choose it when you want journaling. The journal takes about 4 MiB of this 60 MiB image. Only the format on ' +
         'disk changes: the kernel here uses its ext4 driver for ext2 as well.',
       config: { BR2_TARGET_ROOTFS_EXT2_4: true },
+      changes: [{ part: 'rootfs', value: 'ext4' }],
     },
   ],
   connections: [

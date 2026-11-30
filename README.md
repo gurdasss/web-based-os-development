@@ -91,16 +91,19 @@ baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
 ## Core user flow
 1. User opens the tool in the OS Garage, which lists their projects, and
    creates, opens or imports one.
-2. A search window on the canvas (right-click, Space, or the + button) adds
+2. The canvas shows the base system every project starts from (userland,
+   C library, kernel, machine), and what the added blocks change in it.
+3. A search window on the canvas (right-click, Space, or the + button) adds
    components (blocks); dragging a wire onto empty canvas lists only what
-   can connect. Holding right-click opens a pie menu as a shortcut. Hovering shows an explanation of what a block is,
-   why it might be needed, and its Buildroot options.
-3. Connecting two blocks surfaces an explanation of the resulting
+   can connect. Holding right-click opens a pie menu as a shortcut. Hovering
+   shows an explanation of what a block is, why it might be needed, and its
+   Buildroot options.
+4. Connecting two blocks surfaces an explanation of the resulting
    functionality/combination.
-4. A "Build" action validates the current arrangement against the known
+5. A "Build" action validates the current arrangement against the known
    curated set of valid combinations and, if valid, generates a real
    Buildroot `.config` file reflecting those choices.
-5. User downloads the `.config` file and a short README explaining how to
+6. User downloads the `.config` file and a short README explaining how to
    use it with a real Buildroot checkout (import with
    `make defconfig BR2_DEFCONFIG=<file>`, then `make`) to actually produce
    a bootable system.

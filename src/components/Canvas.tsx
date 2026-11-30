@@ -9,6 +9,8 @@ import type { Arrangement, BlockId, Catalog } from '../domain/types'
 import { pieItems } from '../pie/layout'
 import type { Action } from '../search/search'
 import { BlockNodeView, type BlockNode } from './BlockNodeView'
+import { baseRegion } from './baseLayout'
+import { BaseSystem } from './BaseSystem'
 import styles from './Canvas.module.css'
 import type { Focus } from './DetailsPanel'
 import { FLICK, PieMenu } from './PieMenu'
@@ -18,9 +20,14 @@ const nodeTypes: NodeTypes = { block: BlockNodeView }
 // Roughly half a block, so a new one lands centred where the menu was opened.
 const HALF_BLOCK = { x: 90, y: 27 }
 const STACK_STEP = 80
+// Until a block has been measured.
+const BLOCK_SIZE = { width: 200, height: 54 }
+// Clear of the zoom buttons and the + button.
+const FIT = { padding: { top: '16px', bottom: '16px', left: '60px', right: '84px' } } as const
 /** Holding the right button still for this long shows the pie. */
 const HOLD_MS = 220
-const TYPING = 'input, textarea, select, button, a, summary, [contenteditable]'
+// Where Space already means something. Base parts only show details, so there it opens the search.
+const TYPING = 'input, textarea, select, button:not([data-base-part]), a, summary, [contenteditable]'
 
 interface Point {
   x: number
@@ -50,13 +57,19 @@ type Menu =
   | { kind: 'search'; key: number; at: Point; wire: Wire | null; added: number }
 
 export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEdgesChange, onConnect, onAddBlock, onFocus }: Props) {
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitBounds } = useReactFlow()
   const canvas = useRef<HTMLElement>(null)
   const pointer = useRef<Point | null>(null)
   const endPress = useRef<(() => void) | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
-  // Only frame blocks a project was opened with; adding the first one must not move the view.
-  const [fitOnOpen] = useState(nodes.length > 0)
+  const { region, foundationTop } = baseRegion(
+    nodes.map(({ position, measured }) => ({
+      ...position,
+      width: measured?.width ?? BLOCK_SIZE.width,
+      height: measured?.height ?? BLOCK_SIZE.height,
+    })),
+    catalog.base.layers.length,
+  )
   const items = useMemo(() => pieItems(catalog.blocks), [catalog])
   const menuOpen = menu !== null
 
@@ -194,11 +207,18 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
         panOnDrag={[0, 1]}
         panActivationKeyCode={null}
         connectionRadius={40}
-        fitView={fitOnOpen}
-        fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
+        minZoom={0.2}
+        onInit={() => void fitBounds(region, FIT)}
       >
         <Background gap={22} />
-        <Controls showInteractive={false} />
+        <BaseSystem
+          catalog={catalog}
+          placed={arrangement.blocks}
+          region={region}
+          foundationTop={foundationTop}
+          onFocus={onFocus}
+        />
+        <Controls showInteractive={false} onFitView={() => void fitBounds(region, FIT)} />
       </ReactFlow>
 
       {catalog.blocks.length === 0 ? (

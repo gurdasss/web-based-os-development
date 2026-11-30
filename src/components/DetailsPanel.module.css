@@ -2,3 +2,4 @@
 .details h2 { margin-bottom: 0.5rem; font-size: 1.05rem; }
 .details h3 { margin: 1.1rem 0 0.25rem; font-size: 0.75rem; color: var(--muted); }
 .details pre { margin: 0; padding: 0.6rem 0.7rem; overflow-x: auto; font: 0.78rem/1.5 var(--mono); color: var(--accent); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
+.details .note { margin-top: 0.6rem; font-size: 0.8rem; color: var(--muted); }

@@ -37,6 +37,7 @@ Rules spanning several files:
 - The exported file is in defconfig form (chosen options only); the user's Buildroot expands it with `make defconfig BR2_DEFCONFIG=...`.
 - Valid means: blocks exactly equal a combination, its required connections are drawn, and any extra connections are described in the catalog. Connections are undirected (`pairKey`).
 - A combination is listed only if that exact set of blocks was booted, with `evidence` naming the experiment; `catalog.test.ts` checks the exports.
+- The base system drawn behind the blocks (`BaseSystem.tsx`) is `base.layers`: display only, never exported, and taken from experiment results. A block that alters a part says so in `changes`. It is drawn in React Flow's viewport portal, not as a node, so it never enters the arrangement.
 - Blocks may override the base; two blocks disagreeing on an option is an error, never last-wins.
 - A React Flow node's id is its block id, so a block can be placed only once.
 - Build results are tied to the arrangement they came from and disappear when it changes.

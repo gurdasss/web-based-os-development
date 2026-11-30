@@ -1,5 +1,5 @@
 import { mergeConfig } from './config'
-import type { BlockDefinition, BlockId, BlockPair, Catalog, ConnectionDefinition } from './types'
+import type { BasePart, BlockDefinition, BlockId, BlockPair, Catalog, ConnectionDefinition } from './types'
 
 /** Order-independent identity of a connection. */
 export function pairKey([a, b]: BlockPair): string {
@@ -15,13 +15,39 @@ export function findConnection(catalog: Catalog, pair: BlockPair): ConnectionDef
   return catalog.connections.find((connection) => pairKey(connection.between) === key)
 }
 
+export function findPart(catalog: Catalog, id: string): BasePart | undefined {
+  return catalog.base.layers.flatMap((layer) => layer.parts).find((part) => part.id === id)
+}
+
+/** What a base part has become, if a placed block changes it. */
+export function partChange(
+  catalog: Catalog, part: string, placed: readonly BlockId[],
+): { block: BlockDefinition; value: string } | null {
+  for (const block of catalog.blocks) {
+    const change = placed.includes(block.id) ? block.changes?.find((entry) => entry.part === part) : undefined
+    if (change) return { block, value: change.value }
+  }
+  return null
+}
+
 /** Authoring errors in a catalog. Run against the shipped catalog by the test suite. */
 export function checkCatalog(catalog: Catalog): string[] {
   const problems: string[] = []
   const ids = new Set<BlockId>()
+  const parts = catalog.base.layers.flatMap((layer) => layer.parts)
+  if (new Set(parts.map((part) => part.id)).size !== parts.length) problems.push('Duplicate base part id')
+  for (const part of parts) {
+    for (const [option, value] of Object.entries(part.options)) {
+      const set = catalog.base.config[option]
+      if (set !== undefined && set !== value) problems.push(`Base part "${part.id}": ${option} differs from the base`)
+    }
+  }
   for (const block of catalog.blocks) {
     if (ids.has(block.id)) problems.push(`Duplicate block id "${block.id}"`)
     ids.add(block.id)
+    for (const { part } of block.changes ?? []) {
+      if (!parts.some(({ id }) => id === part)) problems.push(`Block "${block.id}": unknown base part "${part}"`)
+    }
     for (const key of Object.keys(block.config)) {
       if (!/^BR2_[A-Za-z0-9_]+$/.test(key)) problems.push(`Block "${block.id}": invalid option "${key}"`)
     }
@@ -57,6 +83,8 @@ export function checkCatalog(catalog: Catalog): string[] {
       }
     }
     const blocks = catalog.blocks.filter((block) => members.has(block.id))
+    const changed = blocks.flatMap((block) => (block.changes ?? []).map(({ part }) => part))
+    if (new Set(changed).size !== changed.length) problems.push(`${where}: two blocks change the same base part`)
     for (const { option, blocks: owners } of mergeConfig(catalog.base, blocks).conflicts) {
       problems.push(`${where}: ${owners.join(' and ')} disagree on ${option}`)
     }
