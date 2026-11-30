@@ -68,6 +68,8 @@ case "${1:-}" in
   run)
     qemu="$TREE/output/images/start-qemu.sh"
     if [[ -n ${2:-} ]]; then
+      # A second run would truncate the recording before QEMU refuses the locked image.
+      [[ ! -e $2 ]] || { echo "$2 already exists; not overwriting it." >&2; exit 1; }
       exec script -q -c "'$qemu' --serial-only" "$2"
     fi
     exec "$qemu" --serial-only
