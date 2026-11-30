@@ -1,0 +1,31 @@
+.page { height: 100%; overflow-y: auto; }
+.page[data-dragging] { box-shadow: inset 0 0 0 2px var(--accent); }
+.content { max-width: 68rem; min-height: 100%; margin: 0 auto; padding: 3.5rem 1.5rem 1.5rem; display: flex; flex-direction: column; }
+
+.header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+.header h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+.header p { color: var(--muted); }
+.actions { display: flex; gap: 0.5rem; }
+
+.messages { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; padding: 0.7rem 1rem; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.messages ul { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+
+.empty { display: grid; place-content: center; flex: 1; min-height: 16rem; text-align: center; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+.empty h2 { color: var(--text); font-size: 1.1rem; margin-bottom: 0.3rem; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.card { display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.card:hover { border-color: var(--border-strong); }
+.open { display: block; background: var(--canvas); border-bottom: 1px solid var(--border); }
+.open:focus-visible { outline-offset: -2px; }
+.info { padding: 0.8rem 1rem 0.2rem; }
+.info h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.info p { font-size: 0.8rem; color: var(--muted); }
+.ready { color: var(--ok); }
+.cardActions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.2rem; margin-top: auto; padding: 0.4rem 0.6rem 0.6rem; font-size: 0.85rem; }
+.cardActions > span { margin: 0 0.4rem; }
+.cardActions button { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+.cardActions .danger { color: var(--error); border-color: var(--error); }
+.rename { display: flex; gap: 0.4rem; padding: 0.8rem 1rem 0.4rem; }
+.rename input { flex: 1; min-width: 0; padding: 0.3rem 0.5rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px; }
+.footer { margin-top: auto; padding-top: 2.5rem; font-size: 0.8rem; color: var(--muted); }

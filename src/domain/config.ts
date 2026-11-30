@@ -31,7 +31,7 @@ export function mergeConfig(
   return { config, conflicts }
 }
 
-function formatOption(option: string, value: ConfigValue): string {
+export function formatOption(option: string, value: ConfigValue): string {
   if (value === true) return `${option}=y`
   if (value === false) return `# ${option} is not set`
   if (typeof value === 'number') return `${option}=${value}`

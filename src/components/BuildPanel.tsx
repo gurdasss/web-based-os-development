@@ -13,7 +13,7 @@ interface Props {
 export function BuildPanel({ base, result, onBuild }: Props) {
   return (
     <section className={styles.build}>
-      <button type="button" className={styles.primary} onClick={onBuild}>
+      <button type="button" className="primary" onClick={onBuild}>
         Build
       </button>
       <div role="status">
@@ -26,13 +26,17 @@ export function BuildPanel({ base, result, onBuild }: Props) {
         )}
         {result?.ok && (
           <>
-            <p>Valid combination: {result.combination.label}</p>
+            <p className={styles.valid}>Valid combination: {result.combination.label}</p>
             <button type="button" onClick={() => downloadText(CONFIG_FILENAME, result.config)}>
               Download {CONFIG_FILENAME}
             </button>
             <button type="button" onClick={() => downloadText(USAGE_FILENAME, usageReadme(base))}>
               Download {USAGE_FILENAME}
             </button>
+            <details className={styles.preview}>
+              <summary>Show the config</summary>
+              <pre>{result.config}</pre>
+            </details>
           </>
         )}
       </div>

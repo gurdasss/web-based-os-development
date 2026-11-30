@@ -1,4 +1,5 @@
 import { findBlock, findConnection } from '../domain/catalog'
+import { formatOption } from '../domain/config'
 import type { BlockId, BlockPair, Catalog } from '../domain/types'
 import styles from './DetailsPanel.module.css'
 
@@ -14,6 +15,8 @@ export function DetailsPanel({ catalog, focus }: { catalog: Catalog; focus: Focu
           <p>{block.what}</p>
           <h3>Why it might be needed</h3>
           <p>{block.why}</p>
+          <h3>Buildroot options</h3>
+          <pre>{Object.entries(block.config).map(([option, value]) => formatOption(option, value)).join('\n')}</pre>
         </section>
       )
     }

@@ -58,8 +58,8 @@ reimplementation of what Buildroot already does well.
   curated subset, not general-purpose.
 - **Does not support Yocto, FreeBSD, or any non-Buildroot target in v1.**
 - **No account system, no cloud save, no multi-user collaboration in v1.**
-  The tool is a stateless, client-side configuration session that ends in
-  a downloaded file.
+  Projects are kept in the user's own browser and can be exported to and
+  imported from project files.
 - **No AI/LLM-driven suggestions or auto-configuration in v1.** The
   educational content (hover explanations, connection popups) is
   authored/curated content, not generated per-session.
@@ -89,10 +89,12 @@ baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
   narrow styling needs.
 
 ## Core user flow
-1. User opens the tool, sees a canvas and a palette of available
-   components (blocks).
-2. Dragging a block onto the canvas adds it; hovering shows an explanation
-   of what it is and why it might be needed.
+1. User opens the tool in the OS Garage, which lists their projects, and
+   creates, opens or imports one.
+2. A search window on the canvas (right-click, Space, or the + button) adds
+   components (blocks); dragging a wire onto empty canvas lists only what
+   can connect. Holding right-click opens a pie menu as a shortcut. Hovering shows an explanation of what a block is,
+   why it might be needed, and its Buildroot options.
 3. Connecting two blocks surfaces an explanation of the resulting
    functionality/combination.
 4. A "Build" action validates the current arrangement against the known

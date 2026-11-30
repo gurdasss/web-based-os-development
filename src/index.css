@@ -1,19 +1,94 @@
 :root {
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --text: #1c2430;
-  --muted: #5b6675;
-  --border: #d5dae1;
-  --accent: #1f5fbf;
-  --error: #a82a2a;
-  color-scheme: light;
-  font-family: system-ui, sans-serif;
+  --bg: #121212;
+  --canvas: #161616;
+  --panel: #1b1b1b;
+  --raised: #242424;
+  --hover: #2d2d2d;
+  --border: #303030;
+  --border-strong: #474747;
+  --text: #e8e4da;
+  --muted: #a39f96;
+  --accent: #d8b77a;
+  --ok: #9cc39a;
+  --error: #ef9a8f;
+  --radius: 8px;
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+  font-family: 'Inter', system-ui, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--text);
   background: var(--bg);
 }
 
 * { box-sizing: border-box; }
-
 html, body, #root { height: 100%; margin: 0; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 600; line-height: 1.3; }
+a { color: inherit; }
+::selection { background: #d8b77a44; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-button { font: inherit; }
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+  font-size: 0.87rem;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover { background: var(--hover); border-color: var(--border-strong); }
+button.primary { color: #141414; background: var(--text); border-color: var(--text); font-weight: 600; }
+button.primary:hover { background: #fffdf7; border-color: #fffdf7; }
+button.quiet { color: var(--muted); background: none; border-color: transparent; }
+button.quiet:hover { color: var(--text); background: var(--hover); }
+
+kbd {
+  padding: 0.05rem 0.35rem;
+  font: 0.75rem var(--mono);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-color: #444;
+  --xy-edge-stroke: #77736b;
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-edge-label-background-color: var(--canvas);
+  --xy-edge-label-color: var(--muted);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-handle-background-color: var(--muted);
+  --xy-handle-border-color: var(--panel);
+  --xy-controls-button-background-color: var(--panel);
+  --xy-controls-button-background-color-hover: var(--hover);
+  --xy-controls-button-color: var(--muted);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 0 0 1px var(--border);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__controls-button { padding: 4px; border-radius: 0; }
+.react-flow__attribution a { color: #6f6b64; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
