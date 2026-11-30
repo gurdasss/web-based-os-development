@@ -70,7 +70,8 @@ configs by hand (starting from `qemu_x86_64_defconfig`), in QEMU, changing
 one option at a time (init system, filesystem type, a package) to see what
 actually changes and what breaks. This determines which of Buildroot's many
 options are the meaningful, teachable ones worth exposing as blocks —
-rather than guessing at a component list up front. Status: not yet started.
+rather than guessing at a component list up front. Status: in progress;
+baseline built and booted, no one-option changes tried yet.
 
 ## Planned architecture (v1)
 - **Client-side only, no required backend.** The app generates a `.config`
@@ -110,5 +111,5 @@ depending on the learner's goals) diving into implementation-level study.
 
 ## Status
 v0.0.1: app scaffold with an intentionally empty block catalog. Grounding
-phase (manual Buildroot + QEMU experimentation) not yet started; see
-`grounding/README.md`. Run the app with `npm install` and `npm run dev`.
+phase (manual Buildroot + QEMU experimentation) in progress: the baseline is
+recorded in `grounding/experiments/`; see `grounding/README.md`. Run the app with `npm install` and `npm run dev`.
