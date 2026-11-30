@@ -1,30 +1,36 @@
-import type { BaseConfig, BlockDefinition, BlockId, ConfigFragment, ConfigValue } from './types'
+import type { BaseConfig, ConfigFragment, ConfigValue } from './types'
+
+/** A chosen part or a block, as far as its options go. */
+export interface ConfigSource {
+  label: string
+  config: ConfigFragment
+}
 
 export interface ConfigConflict {
   option: string
-  blocks: [BlockId, BlockId]
+  labels: [string, string]
 }
 
 /**
- * Layers block options over the base defconfig. A block may override the base;
- * two blocks giving one option different values is a conflict, never last-wins.
+ * Layers options over the base defconfig. A source may override the base; two
+ * sources giving one option different values is a conflict, never last-wins.
+ * Sources must come in a fixed order so output doesn't depend on user actions.
  */
 export function mergeConfig(
   base: BaseConfig,
-  blocks: readonly BlockDefinition[],
+  sources: readonly ConfigSource[],
 ): { config: ConfigFragment; conflicts: ConfigConflict[] } {
   const config: Record<string, ConfigValue> = { ...base.config }
-  const owner = new Map<string, BlockId>()
+  const owner = new Map<string, string>()
   const conflicts: ConfigConflict[] = []
-  // Sorted so output doesn't depend on the order blocks were placed.
-  for (const block of [...blocks].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    for (const [option, value] of Object.entries(block.config)) {
+  for (const source of sources) {
+    for (const [option, value] of Object.entries(source.config)) {
       const previous = owner.get(option)
       if (previous !== undefined) {
-        if (config[option] !== value) conflicts.push({ option, blocks: [previous, block.id] })
+        if (config[option] !== value) conflicts.push({ option, labels: [previous, source.label] })
         continue
       }
-      owner.set(option, block.id)
+      owner.set(option, source.label)
       config[option] = value
     }
   }

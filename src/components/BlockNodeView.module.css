@@ -5,6 +5,3 @@
 .block > span { display: grid; line-height: 1.3; }
 .category { font-size: 0.72rem; color: var(--muted); }
 .block strong { font-size: 0.9rem; font-weight: 600; }
-.block :global(.react-flow__handle) { width: 9px; height: 9px; opacity: 0.55; }
-.block:hover :global(.react-flow__handle), .selected :global(.react-flow__handle) { opacity: 1; }
-.block :global(.react-flow__handle:hover) { background: var(--accent); }

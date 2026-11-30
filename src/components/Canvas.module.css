@@ -29,3 +29,7 @@
   border-color: var(--border-strong);
   box-shadow: 0 6px 20px #0008;
 }
+
+@media (max-width: 720px) {
+  .empty { display: none; }
+}

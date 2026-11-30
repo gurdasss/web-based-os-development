@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { build } from '../domain/build'
-import type { BlockPair } from '../domain/types'
+import type { Design } from '../domain/types'
 import { catalog } from '.'
 
 const experiments = Object.keys(import.meta.glob('/grounding/experiments/*.md'))
-const exported = (blocks: string[], connections: BlockPair[] = []) => {
-  const result = build({ blocks, connections }, catalog)
+const exported = (choices: Design['choices'], blocks: string[] = []) => {
+  const result = build({ choices, blocks, settings: {} }, catalog)
   return result.ok ? result.config.split('\n').filter((line) => /^(BR2_|# BR2_)/.test(line)).sort() : result.issues.map((i) => i.code)
 }
 
@@ -35,18 +35,17 @@ describe('shipped catalog', () => {
   })
 
   it('exports the configs that were booted', () => {
-    expect(exported(['dhcp'])).toEqual([...upstream].sort())
-    expect(exported(['ext4', 'dhcp'])).toEqual([...upstream, 'BR2_TARGET_ROOTFS_EXT2_4=y'].sort())
-    expect(exported(['dropbear', 'dhcp'], [['dropbear', 'dhcp']])).toEqual([...upstream, 'BR2_PACKAGE_DROPBEAR=y'].sort())
+    expect(exported({})).toEqual([...upstream].sort())
+    expect(exported({ rootfs: 'ext4' })).toEqual([...upstream, 'BR2_TARGET_ROOTFS_EXT2_4=y'].sort())
+    expect(exported({}, ['dropbear'])).toEqual([...upstream, 'BR2_PACKAGE_DROPBEAR=y'].sort())
   })
 
-  it('refuses an SSH server that is not connected or has no network', () => {
-    expect(exported(['dropbear', 'dhcp'])).toEqual(['missing-connection'])
-    expect(exported(['dropbear'])).toEqual(['no-matching-combination'])
+  it('refuses an SSH server without an address', () => {
+    expect(exported({ network: 'none' }, ['dropbear'])).toEqual(['link-not-met'])
   })
 
-  it('refuses sets nobody has booted', () => {
-    expect(exported(['dhcp', 'dropbear', 'ext4'], [['dhcp', 'dropbear']])).toEqual(['no-matching-combination'])
-    expect(exported(['ext4'])).toEqual(['no-matching-combination'])
+  it('refuses systems nobody has booted', () => {
+    expect(exported({ rootfs: 'ext4' }, ['dropbear'])).toEqual(['not-tested'])
+    expect(exported({ network: 'none' })).toEqual(['not-tested'])
   })
 })

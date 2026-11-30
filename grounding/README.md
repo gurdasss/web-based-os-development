@@ -11,5 +11,7 @@ exposing as blocks. `src/catalog/` only contains what results here support.
    `make menuconfig` in the Buildroot tree, rebuild, boot, and record it.
    When switching init system, C library or toolchain, run `make clean` first:
    Buildroot does not rebuild everything on such changes.
-4. For each result worth teaching, add blocks, connections and a combination to
-   `src/catalog/index.ts`, with `evidence` pointing at the experiment file.
+4. For each result worth teaching, add to `src/catalog/`: a block if it is something
+   the base lacks, or a choice of a base part if it is another kind of something every
+   system has; links it relies on; and a combination with `evidence` pointing at the
+   experiment file.

@@ -3,12 +3,12 @@
 ## What this is
 A web-based, visual tool for learning how a Linux system is composed from
 its major subsystems — init system, filesystem, networking, toolchain, etc.
-— by dragging and connecting components on a canvas, rather than reading
+— by choosing and adding components on a canvas, rather than reading
 documentation or editing config files blind.
 
-The core idea: treat OS components as connectable blocks. Hovering over a
-block explains what it is and why it exists. Connecting two blocks surfaces
-what that combination actually provides. The end result of a session is a
+The core idea: treat OS components as parts and blocks. Hovering over a
+block explains what it is and why it exists. Links between them show
+what a combination actually provides. The end result of a session is a
 **real, working Buildroot `.config` file** reflecting the user's choices —
 downloadable and immediately usable with a real Buildroot checkout to
 produce an actual bootable Linux system.
@@ -61,7 +61,7 @@ reimplementation of what Buildroot already does well.
   Projects are kept in the user's own browser and can be exported to and
   imported from project files.
 - **No AI/LLM-driven suggestions or auto-configuration in v1.** The
-  educational content (hover explanations, connection popups) is
+  educational content (hover explanations, link explanations) is
   authored/curated content, not generated per-session.
 
 ## Grounding phase (prerequisite, before UI work starts)
@@ -78,8 +78,7 @@ baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
   file in-browser from the user's block arrangement and offers it as a
   direct download. No server-side build or storage needed for v1.
 - **Stack**: React + TypeScript + Vite for the app shell; React Flow for
-  the draggable node/connection canvas (purpose-built for this exact
-  interaction, avoids hand-rolling drag/connection physics). Node.js is
+  the canvas (dragging, panning and zooming). Node.js is
   used only for local dev tooling (running Vite), not as a runtime
   dependency of the shipped app.
 - No state-management library beyond React's own `useState`/`useReducer`
@@ -92,22 +91,21 @@ baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
 1. User opens the tool in the OS Garage, which lists their projects, and
    creates, opens or imports one.
 2. The canvas shows the base system every project starts from (userland,
-   C library, kernel, machine), and what the added blocks change in it.
+   C library, kernel, machine). Its parts can't be removed, but some come in
+   several kinds to choose from, such as ext2 or ext4.
 3. A search window on the canvas (right-click, Space, or the + button) adds
-   components (blocks); dragging a wire onto empty canvas lists only what
-   can connect. Holding right-click opens a pie menu as a shortcut. Hovering
-   shows an explanation of what a block is, why it might be needed, and its
-   Buildroot options.
-4. Connecting two blocks surfaces an explanation of the resulting
-   functionality/combination.
-   Connections mean "works with" and have no direction: the tool describes
-   what a system contains, not steps that run in order.
-5. Selecting a block or a part of the base system shows its settings, such
-   as hostname, image size and network interface. Each has limits; changing
-   one is allowed but labelled as not booted.
-6. A "Build" action validates the current arrangement against the known
-   curated set of valid combinations and, if valid, generates a real
-   Buildroot `.config` file reflecting those choices.
+   components (blocks): things the base doesn't have. Hovering over anything
+   explains what it is, why it might be needed, and its Buildroot options.
+4. Where a block relies on a part, the tool draws that link by itself and
+   explains what the two provide together. If the part is set another way,
+   it says what is needed. Links have no direction: the tool describes what
+   a system contains, not steps that run in order.
+5. Selecting a block or part shows its settings, such as hostname, image
+   size and network interface. Each has limits; changing one is allowed but
+   labelled as not booted.
+6. The header always shows whether the current design has been tested. For
+   tested ones, "Build" generates a real Buildroot `.config` file
+   reflecting those choices.
 7. User downloads the `.config` file and a short README explaining how to
    use it with a real Buildroot checkout (import with
    `make defconfig BR2_DEFCONFIG=<file>`, then `make`) to actually produce
@@ -120,6 +118,6 @@ OS's subsystems and their relationships legible before (or instead of,
 depending on the learner's goals) diving into implementation-level study.
 
 ## Status
-v0.0.1: working app with a small catalog (DHCP, dropbear, ext4). Grounding
+v0.0.1: working app with a small catalog (ext2/ext4, DHCP, dropbear). Grounding
 phase (manual Buildroot + QEMU experimentation) in progress: results are
 recorded in `grounding/experiments/`; see `grounding/README.md`. Run the app with `npm install` and `npm run dev`.

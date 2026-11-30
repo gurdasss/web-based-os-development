@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createProject } from './domain/project'
+import { createProject as create, type Project } from './domain/project'
+import { fixtureCatalog } from './test/fixtures'
 import { parseRoute, projectPath } from './route'
 import { deleteProject, listProjects, loadProject, saveProject } from './storage'
+
+const createProject = (name: string, now?: number): Project => create(name, fixtureCatalog, now)
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -11,8 +14,8 @@ afterEach(() => {
 
 describe('storage', () => {
   it('saves, lists newest first and deletes', () => {
-    const older = createProject('Older', 'v', 1)
-    const newer = createProject('Newer', 'v', 2)
+    const older = createProject('Older', 1)
+    const newer = createProject('Newer', 2)
     expect(saveProject(newer) && saveProject(older)).toBe(true)
     expect(listProjects()).toEqual([newer, older])
     deleteProject(newer.id)
@@ -30,7 +33,7 @@ describe('storage', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError')
     })
-    const project = createProject('Big', 'v')
+    const project = createProject('Big')
     expect(saveProject(project)).toBe(false)
     expect(loadProject(project.id)).toEqual(project)
     expect(listProjects()).toEqual([project])

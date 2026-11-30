@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { build } from '../domain/build'
+import { build, buildStatus } from '../domain/build'
 import {
-  arrangementOf, cleanName, copyProject, createProject, fitToCatalog, MAX_PROJECT_BYTES, parseProject,
+  cleanName, copyProject, createProject, designOf, fitToCatalog, MAX_PROJECT_BYTES, parseProject,
   projectFilename, serializeProject, type Project,
 } from '../domain/project'
 import type { Catalog } from '../domain/types'
@@ -11,7 +11,7 @@ import { downloadText } from './download'
 import styles from './Garage.module.css'
 import { ProjectPreview } from './ProjectPreview'
 
-const NOT_STORED = 'This browser would not store the project, so it lasts only until you close this page. Export it to keep it.'
+const NOT_STORED = 'This browser would not store the project, so it lasts only until you close this page. Download it to keep it.'
 
 export function Garage({ catalog }: { catalog: Catalog }) {
   const [projects, setProjects] = useState(listProjects)
@@ -28,7 +28,7 @@ export function Garage({ catalog }: { catalog: Catalog }) {
   }, [])
 
   const create = () => {
-    const project = createProject('Untitled system', catalog.base.buildrootVersion)
+    const project = createProject('Untitled system', catalog)
     saveProject(project)
     window.location.hash = projectPath(project.id)
   }
@@ -118,7 +118,7 @@ export function Garage({ catalog }: { catalog: Catalog }) {
         {projects.length === 0 ? (
           <section className={styles.empty}>
             <h2>Your garage is empty</h2>
-            <p>Start a new project, or drop an exported project file here.</p>
+            <p>Start a new project, or drop a downloaded project file here.</p>
           </section>
         ) : (
           <ul className={styles.grid} aria-label="Projects">
@@ -137,7 +137,7 @@ export function Garage({ catalog }: { catalog: Catalog }) {
             ))}
           </ul>
         )}
-        <footer className={styles.footer}>Projects stay in this browser. Export one to back it up or move it.</footer>
+        <footer className={styles.footer}>Projects stay in this browser. Download one to back it up or move it.</footer>
       </main>
     </div>
   )
@@ -154,7 +154,7 @@ interface CardProps {
 function ProjectCard({ project, catalog, onDuplicate, onRename, onDelete }: CardProps) {
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view')
   const fitted = fitToCatalog(project, catalog).project
-  const ready = build(arrangementOf(fitted), catalog, fitted.settings).ok
+  const result = build(designOf(fitted), catalog)
 
   return (
     <li className={styles.card}>
@@ -178,7 +178,7 @@ function ProjectCard({ project, catalog, onDuplicate, onRename, onDelete }: Card
         <div className={styles.info}>
           <h2>{project.name}</h2>
           <p>
-            <span className={ready ? styles.ready : undefined}>{ready ? 'Ready to export' : 'In progress'}</span>
+            <span className={result.ok ? styles.ready : undefined}>{buildStatus(result)}</span>
             {' · '}
             <time dateTime={new Date(project.updatedAt).toISOString()}>
               {new Date(project.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -196,7 +196,7 @@ function ProjectCard({ project, catalog, onDuplicate, onRename, onDelete }: Card
         <div className={styles.cardActions}>
           <button type="button" className="quiet" onClick={() => setMode('rename')}>Rename</button>
           <button type="button" className="quiet" onClick={onDuplicate}>Duplicate</button>
-          <button type="button" className="quiet" onClick={() => downloadText(projectFilename(project.name), serializeProject(project))}>Export</button>
+          <button type="button" className="quiet" onClick={() => downloadText(projectFilename(project.name), serializeProject(project))}>Download</button>
           <button type="button" className="quiet" onClick={() => setMode('delete')}>Delete</button>
         </div>
       )}

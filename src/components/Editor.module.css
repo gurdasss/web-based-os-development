@@ -15,4 +15,6 @@
   .editor { grid-template: auto minmax(0, 1fr) minmax(0, 40%) / minmax(0, 1fr); }
   .side { border-left: 0; border-top: 1px solid var(--border); }
   .saved { display: none; }
+  .header { flex-wrap: wrap; }
+  .name { flex-basis: 60%; }
 }

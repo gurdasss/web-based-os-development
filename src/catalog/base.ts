@@ -2,9 +2,9 @@ import type { BaseConfig } from '../domain/types'
 
 /**
  * configs/qemu_x86_64_defconfig from Buildroot 2026.02.3, minus BR2_SYSTEM_DHCP,
- * which is the "dhcp" block (see grounding/experiments/004-no-dhcp.md).
- * It names files and symbols of that release, so keep the version in sync with
- * grounding/setup.sh and re-copy the defconfig when bumping it.
+ * which is the Network part's "dhcp" choice. It names files and symbols of that
+ * release, so keep the version in sync with grounding/setup.sh and re-copy the
+ * defconfig when bumping it.
  */
 export const base: BaseConfig = {
   buildrootVersion: '2026.02.3',
@@ -28,7 +28,7 @@ export const base: BaseConfig = {
     BR2_PACKAGE_HOST_QEMU: true,
     BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE: true,
   },
-  // What that resolves to, from grounding/experiments/001-baseline.md (network: 004-no-dhcp.md).
+  // What that resolves to, from grounding/experiments/ (001; ext4: 002; network: 004).
   layers: [
     {
       label: 'Userland',
@@ -57,15 +57,36 @@ export const base: BaseConfig = {
         {
           id: 'rootfs',
           label: 'Root filesystem',
-          value: 'ext2',
-          what: 'The disk image that holds every file of the system.',
+          what: 'The disk image that holds every file of the system. The choice is only about its format on disk: the kernel here uses its ext4 driver for both.',
+          choices: [
+            { id: 'ext2', label: 'ext2', what: 'The simplest format, without a journal.', config: {} },
+            {
+              id: 'ext4',
+              label: 'ext4',
+              what: 'Adds, among other things, a journal: a log of changes meant to help the filesystem recover after a crash. It takes about 4 MiB of a 60 MiB image.',
+              config: { BR2_TARGET_ROOTFS_EXT2_4: true },
+            },
+          ],
           options: { BR2_TARGET_ROOTFS_EXT2: true, BR2_TARGET_ROOTFS_EXT2_SIZE: '60M' },
         },
         {
           id: 'network',
           label: 'Network',
-          value: 'No address',
-          what: 'The kernel has a driver for the network card, so eth0 exists, but nothing gives it an address.',
+          what: 'How the system gets its network address. The kernel has a driver for the network card either way.',
+          choices: [
+            {
+              id: 'dhcp',
+              label: 'DHCP',
+              what: 'Asks the network for an address at boot, using the DHCP protocol.',
+              config: { BR2_SYSTEM_DHCP: 'eth0' },
+            },
+            {
+              id: 'none',
+              label: 'No address',
+              what: 'The interface exists but stays unconfigured, so nothing on this system can be reached from outside.',
+              config: {},
+            },
+          ],
           options: {},
         },
       ],

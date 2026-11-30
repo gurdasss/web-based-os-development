@@ -1,66 +1,58 @@
 import { describe, expect, it } from 'vitest'
 import { catalog as shipped } from '../catalog'
-import { fixtureCatalog } from '../test/fixtures'
-import { checkCatalog, findPart, partChange } from './catalog'
+import { fixtureCatalog as catalog } from '../test/fixtures'
+import { activeLinks, checkCatalog, defaultChoices } from './catalog'
 
 describe('checkCatalog', () => {
   it('accepts the shipped catalog', () => expect(checkCatalog(shipped)).toEqual([]))
-  it('accepts the fixtures', () => expect(checkCatalog(fixtureCatalog)).toEqual([]))
+  it('accepts the fixtures', () => expect(checkCatalog(catalog)).toEqual([]))
 
-  it('reports authoring mistakes', () => {
-    const problems = checkCatalog({
-      ...fixtureCatalog,
-      blocks: [...fixtureCatalog.blocks, { ...fixtureCatalog.blocks[0]!, changes: [], config: { FOO: true } }],
-      connections: [{ between: ['a', 'zzz'], title: '', explanation: '' }],
-      combinations: [{ id: 'x', label: 'X', blocks: ['a'], requiredConnections: [['a', 'b']], evidence: '' }],
-    })
-    expect(problems).toEqual([
-      'Duplicate block id "a"',
-      'Block "a": invalid option "FOO"',
-      'Connection ["a","zzz"]: unknown block "zzz"',
-      'Combination "x" has no grounding evidence',
-      'Combination "x": undescribed connection ["a","b"]',
-      'Combination "x": connection ["a","b"] leaves the combination',
-    ])
-  })
-})
-
-describe('base parts', () => {
-  it('reports unknown parts and options that contradict the base', () => {
-    const { base, blocks } = fixtureCatalog
+  it('reports mistakes in blocks, links and combinations', () => {
     expect(
       checkCatalog({
-        ...fixtureCatalog,
-        base: { ...base, layers: [{ label: 'L', parts: [{ id: 'other', label: '', value: '', what: '', options: { BR2_BASE: false } }] }] },
-        blocks,
-        settings: [],
-      }),
-    ).toEqual(['Base part "other": BR2_BASE differs from the base', 'Block "a": unknown base part "part"'])
-  })
-
-  it('follow the blocks that are placed', () => {
-    expect(partChange(fixtureCatalog, 'part', ['b'])).toBeNull()
-    expect(partChange(fixtureCatalog, 'part', ['b', 'a'])).toMatchObject({ block: { id: 'a' }, value: 'fancy' })
-    expect(findPart(fixtureCatalog, 'nope')).toBeUndefined()
-    expect(partChange(shipped, 'rootfs', ['ext4'])?.value).toContain('ext4')
-  })
-})
-
-describe('setting checks', () => {
-  it('report settings that contradict the catalog', () => {
-    const size = fixtureCatalog.settings[0]!
-    expect(
-      checkCatalog({
-        ...fixtureCatalog,
-        settings: [size, { ...size, default: '5' }, { ...size, id: 'x', owner: { kind: 'block', id: 'zzz' }, option: 'BR2_B' }],
+        ...catalog,
+        blocks: [...catalog.blocks, { ...catalog.blocks[0]!, config: { FOO: true } }],
+        links: [{ ...catalog.links[0]!, choice: 'nope' }],
+        combinations: [
+          { id: 'x', label: '', choices: {}, blocks: ['zzz'], evidence: '' },
+          { id: 'y', label: '', choices: { disk: 'plain', fixed: 'x' }, blocks: [], evidence: 'test' },
+          { id: 'z', label: '', choices: { disk: 'plain' }, blocks: ['b'], evidence: 'test' },
+        ],
       }),
     ).toEqual([
-      'Duplicate setting id "size"',
-      'Setting "size": BR2_SIZE already has a setting',
-      'Setting "size": its default breaks its own rule',
-      'Setting "size": its part does not have BR2_SIZE at the default',
-      'Setting "x": unknown block "zzz"',
-      'Setting "x": block "b" also sets BR2_B',
+      'Duplicate block "a"',
+      'Block "a": invalid option "FOO"',
+      'Link "b-fancy": its block, part or choice does not exist',
+      'Combination "x" has no grounding evidence',
+      'Combination "x": unknown block "zzz"',
+      'Combination "x": no choice for part "disk"',
+      'Combination "y": part "fixed" has no choices',
+      'Combination "z": link "b-fancy" is not met',
     ])
   })
+
+  it('reports mistakes in parts and settings', () => {
+    const [size, name] = [catalog.settings[0]!, catalog.settings[1]!]
+    const disk = catalog.base.layers[0]!.parts[0]!
+    expect(
+      checkCatalog({
+        ...catalog,
+        base: { ...catalog.base, layers: [{ label: '', parts: [{ ...disk, value: 'both', options: { BR2_BASE: false, BR2_SIZE: '60M' } }] }] },
+        settings: [{ ...size, default: '5' }, { ...name, owner: { kind: 'part', id: 'disk', choice: 'nope' }, option: 'BR2_B' }],
+      }),
+    ).toEqual([
+      'Part "disk" needs either a value or choices',
+      'Part "disk": BR2_BASE differs from the base',
+      'Setting "size": its default breaks its own rule',
+      'Setting "size": its owner does not have BR2_SIZE at the default',
+      'Setting "name": its owner does not exist',
+    ])
+  })
+})
+
+it('links follow the choices', () => {
+  expect(activeLinks(catalog, { choices: {}, blocks: ['a'] })).toEqual([])
+  expect(activeLinks(catalog, { choices: {}, blocks: ['b'] })).toMatchObject([{ met: false }])
+  expect(activeLinks(catalog, { choices: { disk: 'fancy' }, blocks: ['b'] })).toMatchObject([{ met: true }])
+  expect(defaultChoices(shipped)).toEqual({ rootfs: 'ext2', network: 'dhcp' })
 })

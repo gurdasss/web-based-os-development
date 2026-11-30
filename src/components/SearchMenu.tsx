@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { findBlock } from '../domain/catalog'
-import type { Arrangement, BlockId, Catalog } from '../domain/types'
-import { actionFor, compatibleBlocks, searchBlocks, type Action } from '../search/search'
+import type { Catalog, Design } from '../domain/types'
+import { search, searchEntries, type Entry, type SearchPick } from '../search/search'
 import { CategoryIcon } from './Icon'
 import styles from './SearchMenu.module.css'
 
@@ -9,53 +8,48 @@ const WIDTH = 330
 const HEIGHT = 400
 const GAP = 12
 
-const ACTION_LABELS: Readonly<Record<Action, string>> = {
-  add: '', 'add-connected': 'Add and connect', connect: 'Connect', none: 'On the canvas',
+function note({ pick, current }: Entry): string {
+  if (pick.kind === 'part') return ''
+  if (pick.kind === 'choice') return current ? 'Current' : 'Set'
+  return current ? 'Added' : ''
 }
 
 interface Props {
   catalog: Catalog
-  arrangement: Arrangement
-  /** The block a wire was dragged from, if that is how the window was opened. */
-  from: BlockId | null
+  design: Design
   bounds: DOMRect
   at: { x: number; y: number }
-  onPick: (id: BlockId, action: Action, keepOpen: boolean) => void
+  onPick: (pick: SearchPick, keepOpen: boolean) => void
   onClose: () => void
-  onHighlight: (id: BlockId) => void
+  onHighlight: (pick: SearchPick) => void
 }
 
-export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onClose, onHighlight }: Props) {
+export function SearchMenu({ catalog, design, bounds, at, onPick, onClose, onHighlight }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  const [contextual, setContextual] = useState(from !== null)
-  const [chosen, setChosen] = useState<BlockId | null>(null)
+  const [chosen, setChosen] = useState<string | null>(null)
 
-  const source = from !== null && contextual ? compatibleBlocks(catalog, from) : catalog.blocks
-  const groups = searchBlocks(source, query)
-  const results = groups.flatMap((group) => group.blocks)
-  const action = (id: BlockId) => actionFor(catalog, arrangement, id, from)
-  // Until the user moves: the best match for what they typed, even if it is already placed, so Enter
-  // never adds some weaker match instead. With nothing typed, the first one that does something.
-  const suggested = query.trim() === '' ? results.find(({ id }) => action(id) !== 'none') : undefined
-  const active = results.find(({ id }) => id === chosen) ?? suggested ?? results[0]
+  const groups = search(searchEntries(catalog, design), query)
+  const results = groups.flatMap((group) => group.entries)
+  // Until the user moves: the best match for what they typed, even if it is already so, so Enter never
+  // picks some weaker match instead. With nothing typed, the first one that changes something.
+  const suggested = query.trim() === '' ? results.find((entry) => !entry.current) : undefined
+  const active = results.find(({ key }) => key === chosen) ?? suggested ?? results[0]
 
-  const highlight = (id: BlockId) => {
-    if (id === active?.id && id === chosen) return
-    setChosen(id)
-    onHighlight(id)
+  const highlight = (entry: Entry) => {
+    if (entry.key === active?.key && entry.key === chosen) return
+    setChosen(entry.key)
+    onHighlight(entry.pick)
   }
 
-  const pick = (id: BlockId, keepOpen: boolean) => {
-    const what = action(id)
-    if (what === 'none') return
-    // Let the next-best result become active for the next pick.
+  const pick = (entry: Entry, keepOpen: boolean) => {
     if (keepOpen) {
+      // Let the next-best result become active for the next pick.
       setChosen(null)
       input.current?.select()
     }
-    onPick(id, what, keepOpen)
+    onPick(entry.pick, keepOpen)
   }
 
   useLayoutEffect(() => {
@@ -68,20 +62,20 @@ export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onC
 
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [active?.id])
+  }, [active?.key])
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return
-    const index = active ? results.indexOf(active) : -1
+    const index = active ? results.findIndex(({ key }) => key === active.key) : -1
     const move = (to: number) => {
       const target = results[(to + results.length) % results.length]
-      if (target) highlight(target.id)
+      if (target) highlight(target)
     }
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowDown') move(index + 1)
     else if (event.key === 'ArrowUp') move(index - 1)
-    else if (event.key === 'Enter' && event.target === input.current) {
-      if (active && !event.repeat) pick(active.id, event.shiftKey)
+    else if (event.key === 'Enter') {
+      if (active && !event.repeat) pick(active, event.shiftKey)
     } else {
       // Keep typing (Space, Delete, ...) away from the canvas.
       event.stopPropagation()
@@ -95,8 +89,7 @@ export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onC
   const height = Math.min(HEIGHT, bounds.height - GAP * 2)
   const left = Math.max(GAP, Math.min(at.x - bounds.left, bounds.width - width - GAP))
   const top = Math.max(GAP, Math.min(at.y - bounds.top, bounds.height - height - GAP))
-  const optionId = (id: BlockId) => `search-${id}`
-  const fromLabel = from === null ? null : (findBlock(catalog, from)?.label ?? from)
+  const optionId = (entry: Entry) => `search-${entry.key.replaceAll(' ', '-')}`
 
   return (
     <>
@@ -105,7 +98,7 @@ export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onC
         className={styles.window}
         style={{ left, top, width, maxHeight: height }}
         role="dialog"
-        aria-label="Add a component"
+        aria-label="Search"
         data-search-window
         onKeyDown={onKeyDown}
       >
@@ -119,7 +112,7 @@ export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onC
             aria-label="Search components"
             aria-expanded="true"
             aria-controls="search-results"
-            aria-activedescendant={active ? optionId(active.id) : undefined}
+            aria-activedescendant={active ? optionId(active) : undefined}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => {
@@ -127,20 +120,6 @@ export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onC
               setChosen(null)
             }}
           />
-          {from !== null && (
-            <label className={styles.context}>
-              <input
-                type="checkbox"
-                checked={contextual}
-                onChange={(event) => {
-                  setContextual(event.target.checked)
-                  setChosen(null)
-                  input.current?.focus()
-                }}
-              />
-              Only what connects to {fromLabel}
-            </label>
-          )}
         </div>
         <div ref={list} id="search-results" className={styles.results} role="listbox" aria-label="Components">
           {groups.map((group) => (
@@ -149,38 +128,29 @@ export function SearchMenu({ catalog, arrangement, from, bounds, at, onPick, onC
                 <CategoryIcon category={group.category} />
                 {group.category}
               </div>
-              {group.blocks.map((block) => {
-                const what = action(block.id)
-                return (
-                  <div
-                    key={block.id}
-                    id={optionId(block.id)}
-                    role="option"
-                    aria-selected={block.id === active?.id}
-                    aria-disabled={what === 'none'}
-                    className={styles.option}
-                    // Keep focus in the search box.
-                    onPointerDown={(event) => event.preventDefault()}
-                    // Not mouseenter: results scrolling under a still pointer must not steal the selection.
-                    onPointerMove={() => highlight(block.id)}
-                    onClick={(event) => pick(block.id, event.shiftKey)}
-                  >
-                    <span>{block.label}</span>
-                    <small>{ACTION_LABELS[what]}</small>
-                  </div>
-                )
-              })}
+              {group.entries.map((entry) => (
+                <div
+                  key={entry.key}
+                  id={optionId(entry)}
+                  role="option"
+                  aria-selected={entry.key === active?.key}
+                  className={styles.option}
+                  data-current={entry.current || undefined}
+                  // Keep focus in the search box.
+                  onPointerDown={(event) => event.preventDefault()}
+                  // Not mouseenter: results scrolling under a still pointer must not steal the selection.
+                  onPointerMove={() => highlight(entry)}
+                  onClick={(event) => pick(entry, event.shiftKey)}
+                >
+                  <span>{entry.label}</span>
+                  <small>{note(entry)}</small>
+                </div>
+              ))}
             </div>
           ))}
         </div>
-        {results.length === 0 && (
-          <p className={styles.none} role="status">
-            {query.trim() === '' && contextual && from !== null
-              ? `Nothing in the catalog connects to ${fromLabel} yet.`
-              : 'No components match.'}
-          </p>
-        )}
-        <p className={styles.foot}><kbd>Enter</kbd> add <kbd>Shift</kbd>+<kbd>Enter</kbd> add more <kbd>Esc</kbd> close</p>
+        {results.length === 0 && <p className={styles.none} role="status">Nothing matches.</p>}
+        <p className={styles.foot}><kbd>Enter</kbd> pick <kbd>Shift</kbd>+<kbd>Enter</kbd> pick more <kbd>Esc</kbd> close</p>
       </div>
     </>
   )

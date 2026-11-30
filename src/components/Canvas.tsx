@@ -1,35 +1,23 @@
-import {
-  Background, ConnectionMode, Controls, ReactFlow, useReactFlow,
-  type Connection, type Edge, type EdgeTypes, type NodeTypes, type OnConnectEnd, type OnEdgesChange, type OnNodesChange,
-} from '@xyflow/react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { findConnection, pairKey } from '../domain/catalog'
-import type { Arrangement, BlockId, Catalog, SettingValues } from '../domain/types'
-import { pieItems } from '../pie/layout'
-import type { Action } from '../search/search'
-import { BlockNodeView, type BlockNode } from './BlockNodeView'
-import { baseRegion } from './baseLayout'
+import { Background, Controls, ReactFlow, useReactFlow, type NodeTypes, type OnNodesChange } from '@xyflow/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { activeLinks } from '../domain/catalog'
+import type { Catalog, Design } from '../domain/types'
+import type { SearchPick } from '../search/search'
+import { baseLayout } from './baseLayout'
 import { BaseSystem } from './BaseSystem'
+import { BlockNodeView, type BlockNode } from './BlockNodeView'
 import styles from './Canvas.module.css'
-import type { Focus } from './DetailsPanel'
-import { LinkEdge } from './LinkEdge'
-import { FLICK, PieMenu } from './PieMenu'
+import type { Focus } from './focus'
 import { SearchMenu } from './SearchMenu'
 
 const nodeTypes: NodeTypes = { block: BlockNodeView }
-const edgeTypes: EdgeTypes = { link: LinkEdge }
-// Roughly half a block, so a new one lands centred where the menu was opened.
-const HALF_BLOCK = { x: 90, y: 27 }
-const STACK_STEP = 80
 // Until a block has been measured.
 const BLOCK_SIZE = { width: 200, height: 54 }
+const STACK_STEP = 80
 // Clear of the zoom buttons and the + button.
 const FIT = { padding: { top: '16px', bottom: '16px', left: '60px', right: '84px' } } as const
-/** Holding the right button still for this long shows the pie. */
-const HOLD_MS = 220
-// Where Space already means something. Base parts only show details, so there it opens the search.
-const TYPING = 'input, textarea, select, button:not([data-base-part]), a, summary, [contenteditable]'
+// Where keys already mean something. Parts and links only show details, so canvas keys work there.
+const HAS_OWN_KEYS = 'input, textarea, select, button:not([data-canvas-item]), a, summary, [contenteditable]'
 
 interface Point {
   x: number
@@ -38,47 +26,46 @@ interface Point {
 
 interface Props {
   catalog: Catalog
+  design: Design
   nodes: BlockNode[]
-  edges: Edge[]
-  arrangement: Arrangement
   onNodesChange: OnNodesChange<BlockNode>
-  onEdgesChange: OnEdgesChange
-  onConnect: (connection: Connection) => void
-  onAddBlock: (id: BlockId, position: Point) => void
-  values: SettingValues
-  selectedPart: string | null
-  onSelectPart: (part: string | null) => void
+  selection: Focus | null
+  onSelect: (focus: Focus | null) => void
   /** Shown in the details while it lasts; null goes back to the selection. */
   onHover: (focus: Focus | null) => void
+  /** `position` is where a new block would go. */
+  onPick: (pick: SearchPick, position: Point) => void
+  onRemoveBlock: (id: string) => void
 }
 
-type Menu =
-  | { kind: 'pie'; key: number; at: Point }
-  | { kind: 'search'; key: number; at: Point; from: BlockId | null; added: number }
-
-export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEdgesChange, onConnect, onAddBlock, values, selectedPart, onSelectPart, onHover }: Props) {
+export function Canvas({ catalog, design, nodes, onNodesChange, selection, onSelect, onHover, onPick, onRemoveBlock }: Props) {
   const { screenToFlowPosition, fitBounds } = useReactFlow()
   const canvas = useRef<HTMLElement>(null)
   const pointer = useRef<Point | null>(null)
-  const endPress = useRef<(() => void) | null>(null)
-  const [menu, setMenu] = useState<Menu | null>(null)
-  const { region, foundationTop } = baseRegion(
-    nodes.map(({ position, measured }) => ({
-      ...position,
-      width: measured?.width ?? BLOCK_SIZE.width,
-      height: measured?.height ?? BLOCK_SIZE.height,
-    })),
-    catalog.base.layers.length,
-  )
-  const items = useMemo(() => pieItems(catalog.blocks), [catalog])
+  const [menu, setMenu] = useState<{ key: number; at: Point; picked: number } | null>(null)
   const menuOpen = menu !== null
 
-  const centre = useCallback((): Point => {
+  const rects = new Map(
+    nodes.map(({ id, position, measured }) => [
+      id, { ...position, width: measured?.width ?? BLOCK_SIZE.width, height: measured?.height ?? BLOCK_SIZE.height },
+    ]),
+  )
+  const { layers } = catalog.base
+  const { region, foundation, parts } = baseLayout([...rects.values()], layers.map((layer) => layer.parts.length))
+  const partRect = (id: string) => {
+    const row = layers.findIndex((layer) => layer.parts.some((part) => part.id === id))
+    return parts[row]?.[layers[row]?.parts.findIndex((part) => part.id === id) ?? -1]
+  }
+  const links = activeLinks(catalog, design).flatMap(({ link, met }) => {
+    const from = rects.get(link.block)
+    const to = partRect(link.part)
+    return from && to ? [{ link, met, from, to }] : []
+  })
+
+  const openSearch = useCallback((at: Point | null) => {
     const bounds = canvas.current!.getBoundingClientRect()
-    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-  }, [])
-  const openSearch = useCallback((at: Point, from: BlockId | null = null) => {
-    setMenu((previous) => ({ kind: 'search', key: (previous?.key ?? 0) + 1, at, from, added: 0 }))
+    const centre = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 3 }
+    setMenu((previous) => ({ key: (previous?.key ?? 0) + 1, at: at ?? centre, picked: 0 }))
   }, [])
   const closeMenu = useCallback(() => {
     setMenu(null)
@@ -88,92 +75,20 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
   useEffect(() => {
     if (menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== ' ' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.target instanceof Element && event.target.closest(TYPING)) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target instanceof Element && event.target.closest(HAS_OWN_KEYS)) return
+      const focusedBlock = event.target instanceof Element ? event.target.closest<HTMLElement>('.react-flow__node')?.dataset.id : undefined
+      if (event.key === ' ') {
+        if (!event.repeat) openSearch(pointer.current)
+      } else if (event.key === 'Enter' && focusedBlock) onSelect({ kind: 'block', id: focusedBlock })
+      else if ((event.key === 'Delete' || event.key === 'Backspace') && selection?.kind === 'block') onRemoveBlock(selection.id)
+      else return
       event.preventDefault()
-      // Keep React Flow from also treating Space as "select the focused block".
       event.stopPropagation()
-      openSearch(pointer.current ?? centre())
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [menuOpen, openSearch, centre])
-
-  useEffect(() => () => endPress.current?.(), [])
-
-  /**
-   * A right click opens the search; holding or flicking opens the pie. Uses pointer events, not
-   * contextmenu: Windows fires that on release, too late for a flick.
-   */
-  const pressRight = (at: Point) => {
-    endPress.current?.()
-    setMenu(null)
-    // Synchronously, so the pie is already listening if the button is released in the next event.
-    const openPie = () => {
-      finish()
-      flushSync(() => setMenu((previous) => ({ kind: 'pie', key: (previous?.key ?? 0) + 1, at })))
-    }
-    const moved = (event: PointerEvent) => Math.hypot(event.clientX - at.x, event.clientY - at.y) >= FLICK
-    const onMove = (event: PointerEvent) => {
-      if (moved(event)) openPie()
-    }
-    const onUp = (event: PointerEvent) => {
-      if (event.button !== 2) return
-      finish()
-      openSearch(at)
-    }
-    const timer = setTimeout(openPie, HOLD_MS)
-    const finish = () => {
-      clearTimeout(timer)
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', finish)
-      window.removeEventListener('blur', finish)
-      endPress.current = null
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', finish)
-    window.addEventListener('blur', finish)
-    endPress.current = finish
-  }
-
-  const addAt = (id: BlockId, at: Point, offsetY = 0) => {
-    const { x, y } = screenToFlowPosition(at)
-    onAddBlock(id, { x: x - HALF_BLOCK.x, y: y - HALF_BLOCK.y + offsetY })
-  }
-
-  const pickFromSearch = (open: Extract<Menu, { kind: 'search' }>, id: BlockId, action: Action, keepOpen: boolean) => {
-    if (action !== 'connect') addAt(id, open.at, open.added * STACK_STEP)
-    if (open.from !== null && action !== 'add') {
-      onConnect({ source: open.from, target: id, sourceHandle: null, targetHandle: null })
-    }
-    if (keepOpen) setMenu({ ...open, added: open.added + (action === 'connect' ? 0 : 1) })
-    else closeMenu()
-  }
-
-  const onConnectEnd: OnConnectEnd = (event, { fromNode, toNode }) => {
-    if (!fromNode || toNode) return
-    const end = 'changedTouches' in event ? event.changedTouches[0] : event
-    if (!end) return
-    const at = { x: end.clientX, y: end.clientY }
-    const bounds = canvas.current!.getBoundingClientRect()
-    if (at.x < bounds.left || at.x > bounds.right || at.y < bounds.top || at.y > bounds.bottom) return
-    openSearch(at, fromNode.id)
-  }
-
-  const isValidConnection = useCallback(
-    ({ source, target }: Edge | Connection) => {
-      const pair = [source, target] as const
-      return (
-        findConnection(catalog, pair) !== undefined &&
-        !edges.some((edge) => pairKey([edge.source, edge.target]) === pairKey(pair))
-      )
-    },
-    [catalog, edges],
-  )
-
-  const inSearch = (target: EventTarget) => target instanceof Element && target.closest('[data-search-window]') !== null
+  }, [menuOpen, openSearch, selection, onSelect, onRemoveBlock])
 
   return (
     <main
@@ -181,93 +96,73 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
       className={styles.canvas}
       onPointerMove={(event) => (pointer.current = { x: event.clientX, y: event.clientY })}
       onPointerLeave={() => (pointer.current = null)}
-      onPointerDownCapture={(event) => {
-        if (event.button !== 2 || inSearch(event.target)) return
-        event.preventDefault()
-        event.stopPropagation()
-        pressRight({ x: event.clientX, y: event.clientY })
-      }}
       onContextMenu={(event) => {
-        if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+        if (event.target instanceof HTMLInputElement) return
+        event.preventDefault()
+        openSearch({ x: event.clientX, y: event.clientY })
       }}
     >
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        nodes={nodes.map((node) => {
+          const selected = selection?.kind === 'block' && selection.id === node.id
+          return (node.selected ?? false) === selected ? node : { ...node, selected }
+        })}
         nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        connectionMode={ConnectionMode.Loose}
         className="dark"
         onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onConnectEnd={onConnectEnd}
-        isValidConnection={isValidConnection}
-        onNodeMouseEnter={(_, node) => onHover({ kind: 'block', id: node.id })}
-        onNodeMouseLeave={() => onHover(null)}
-        onEdgeMouseEnter={(_, edge) => onHover({ kind: 'connection', pair: [edge.source, edge.target] })}
-        onEdgeMouseLeave={() => onHover(null)}
-        onPaneClick={() => onSelectPart(null)}
-        deleteKeyCode={menuOpen ? null : ['Delete', 'Backspace']}
-        panOnDrag={[0, 1]}
+        // Selection is ours, so that blocks, parts and links all select alike.
+        elementsSelectable={false}
+        nodesConnectable={false}
+        deleteKeyCode={null}
         panActivationKeyCode={null}
-        connectionRadius={40}
+        panOnDrag={[0, 1]}
         minZoom={0.2}
         onInit={() => void fitBounds(region, FIT)}
+        onNodeMouseEnter={(_, node) => onHover({ kind: 'block', id: node.id })}
+        onNodeMouseLeave={() => onHover(null)}
+        onNodeClick={(_, node) => onSelect({ kind: 'block', id: node.id })}
+        onNodeDragStart={(_, node) => onSelect({ kind: 'block', id: node.id })}
+        onPaneClick={() => onSelect(null)}
       >
         <Background gap={22} />
         <BaseSystem
           catalog={catalog}
-          placed={arrangement.blocks}
+          design={design}
           region={region}
-          foundationTop={foundationTop}
-          values={values}
-          selected={selectedPart}
-          onHover={(id) => onHover(id === null ? null : { kind: 'part', id })}
-          onSelect={onSelectPart}
+          foundation={foundation}
+          parts={parts}
+          links={links}
+          selection={selection}
+          onHover={onHover}
+          onSelect={onSelect}
         />
         <Controls showInteractive={false} onFitView={() => void fitBounds(region, FIT)} />
       </ReactFlow>
 
-      {catalog.blocks.length === 0 ? (
-        <p className={styles.empty}>No components yet. They will come from the grounding phase: Buildroot configs built and booted by hand.</p>
-      ) : (
-        nodes.length === 0 && !menuOpen && (
-          <p className={styles.empty}>
-            <span><kbd>Right-click</kbd> or <kbd>Space</kbd> to search for a component</span>
-            <span>Hold the right button and flick to add one by direction</span>
-          </p>
-        )
+      {nodes.length === 0 && !menuOpen && (
+        <p className={styles.empty}>
+          <span><kbd>Right-click</kbd> or <kbd>Space</kbd> to add a component</span>
+          <span>Click a part of the base system to change it</span>
+        </p>
       )}
 
-      <button type="button" className={styles.add} title="Add a component" aria-label="Add a component" onClick={() => openSearch(centre())}>+</button>
+      <button type="button" className={styles.add} title="Add a component" aria-label="Add a component" onClick={() => openSearch(null)}>+</button>
 
-      {menu?.kind === 'pie' && (
-        <PieMenu
-          key={menu.key}
-          items={items}
-          placed={arrangement.blocks}
-          bounds={canvas.current!.getBoundingClientRect()}
-          at={menu.at}
-          onClose={closeMenu}
-          onPick={(id) => {
-            addAt(id, menu.at)
-            closeMenu()
-          }}
-          onHighlight={(id) => onHover({ kind: 'block', id })}
-        />
-      )}
-      {menu?.kind === 'search' && (
+      {menu && (
         <SearchMenu
           key={menu.key}
           catalog={catalog}
-          arrangement={arrangement}
-          from={menu.from}
+          design={design}
           bounds={canvas.current!.getBoundingClientRect()}
           at={menu.at}
           onClose={closeMenu}
-          onPick={(id, action, keepOpen) => pickFromSearch(menu, id, action, keepOpen)}
-          onHighlight={(id) => onHover({ kind: 'block', id })}
+          onPick={(pick, keepOpen) => {
+            const { x, y } = screenToFlowPosition(menu.at)
+            onPick(pick, { x: x - BLOCK_SIZE.width / 2, y: y - BLOCK_SIZE.height / 2 + menu.picked * STACK_STEP })
+            if (keepOpen) setMenu({ ...menu, picked: menu.picked + (pick.kind === 'block' ? 1 : 0) })
+            else closeMenu()
+          }}
+          onHighlight={(pick) => onHover(pick.kind === 'block' ? pick : { kind: 'part', id: pick.kind === 'part' ? pick.id : pick.part })}
         />
       )}
     </main>

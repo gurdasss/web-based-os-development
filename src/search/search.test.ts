@@ -1,46 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { catalog } from '../catalog'
 import { fixtureCatalog } from '../test/fixtures'
-import { actionFor, compatibleBlocks, searchBlocks } from './search'
+import { search, searchEntries } from './search'
 
-const find = (query: string) => searchBlocks(catalog.blocks, query).flatMap((group) => group.blocks.map((block) => block.id))
+const entries = searchEntries(catalog, { choices: {}, blocks: [] })
+const find = (query: string) => search(entries, query).flatMap((group) => group.entries.map((entry) => entry.key))
 
-describe('searchBlocks', () => {
+describe('search', () => {
   it('lists everything by category when nothing is typed', () => {
-    expect(searchBlocks(fixtureCatalog.blocks, ' ')).toMatchObject([
-      { category: 'One', blocks: [{ id: 'a' }] },
-      { category: 'Two', blocks: [{ id: 'b' }, { id: 'c' }] },
+    expect(search(searchEntries(fixtureCatalog, { choices: {}, blocks: [] }), ' ').map((g) => [g.category, g.entries.length])).toEqual([
+      ['One', 1], ['Two', 2], ['Base system', 3],
     ])
   })
 
-  it('finds by name, category, option and description, names first', () => {
-    expect(find('DROP')[0]).toBe('dropbear')
-    expect(find('eth0')[0]).toBe('dhcp')
-    expect(find('filesystem')[0]).toBe('ext4')
-    expect(find('BR2_SYSTEM_DHCP')).toEqual(['dhcp'])
-    expect(find('journal')).toEqual(['ext4'])
+  it('finds blocks and choices by name, option and description, names first', () => {
+    expect(find('DROP')[0]).toBe('block dropbear')
+    expect(find('ext4')[0]).toBe('choice rootfs ext4')
+    expect(find('dhcp')[0]).toBe('choice network dhcp')
+    expect(find('kernel')[0]).toBe('part kernel')
+    expect(find('BR2_SYSTEM_DHCP')).toEqual(['choice network dhcp'])
+    expect(find('ssh server')).toEqual(['block dropbear'])
+    expect(find('ssh glibc')).toEqual([])
   })
 
-  it('needs every word, in any order', () => {
-    expect(find('server ssh')).toEqual(['dropbear'])
-    expect(find('ssh ext4')).toEqual([])
-  })
-})
-
-describe('wiring', () => {
-  it('knows what a block can connect to', () => {
-    expect(compatibleBlocks(fixtureCatalog, 'b').map(({ id }) => id)).toEqual(['a', 'c'])
-    expect(compatibleBlocks(catalog, 'ext4')).toEqual([])
-  })
-
-  it('decides what choosing a block does', () => {
-    const on = (id: string, from: string | null) =>
-      actionFor(fixtureCatalog, { blocks: ['a', 'b'], connections: [['b', 'a']] }, id, from)
-    expect(on('c', null)).toBe('add')
-    expect(on('a', null)).toBe('none')
-    expect(on('c', 'b')).toBe('add-connected')
-    expect(on('c', 'a')).toBe('add')
-    expect(on('a', 'b')).toBe('none')
-    expect(actionFor(fixtureCatalog, { blocks: ['a', 'b'], connections: [] }, 'a', 'b')).toBe('connect')
+  it('marks what is already so', () => {
+    const current = searchEntries(catalog, { choices: { rootfs: 'ext4' }, blocks: ['dropbear'] })
+      .filter((entry) => entry.current && entry.pick.kind !== 'part').map((entry) => entry.key)
+    expect(current).toEqual(['block dropbear', 'choice rootfs ext4', 'choice network dhcp'])
   })
 })

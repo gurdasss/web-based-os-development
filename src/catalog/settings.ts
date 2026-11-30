@@ -32,7 +32,7 @@ export const settings: readonly Setting[] = [
   },
   {
     id: 'dhcp-interface',
-    owner: { kind: 'block', id: 'dhcp' },
+    owner: { kind: 'part', id: 'network', choice: 'dhcp' },
     label: 'Network interface',
     help: 'The interface to ask for an address on. In the QEMU machine it is eth0; another name leaves the system without an address.',
     option: 'BR2_SYSTEM_DHCP',

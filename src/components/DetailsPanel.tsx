@@ -1,43 +1,58 @@
 import type { ReactNode } from 'react'
-import { findBlock, findConnection, findPart, partChange } from '../domain/catalog'
+import { activeLinks, currentChoice, findBlock, findChoice, findPart } from '../domain/catalog'
 import { formatOption } from '../domain/config'
-import { settingOptions, settingProblem, settingsOf, settingValue } from '../domain/settings'
-import type { BlockId, BlockPair, Catalog, ConfigFragment, Setting, SettingValues } from '../domain/types'
+import { activeSettings, settingOptions, settingProblem, settingValue } from '../domain/settings'
+import type { Catalog, ConfigFragment, Design, Setting } from '../domain/types'
 import styles from './DetailsPanel.module.css'
+import type { Focus } from './focus'
 import { SettingField } from './SettingField'
-
-export type Focus = { kind: 'block'; id: BlockId } | { kind: 'connection'; pair: BlockPair } | { kind: 'part'; id: string }
 
 interface Props {
   catalog: Catalog
-  placed: readonly BlockId[]
+  design: Design
   focus: Focus | null
-  values: SettingValues
+  onChoose: (part: string, choice: string) => void
   onChangeSetting: (id: string, value: string) => void
+  onRemoveBlock: (id: string) => void
 }
 
-export function DetailsPanel({ catalog, placed, focus, values, onChangeSetting }: Props) {
-  const fields = (settings: readonly Setting[]) =>
-    settings.length > 0 && (
-      <>
-        <h3>Settings</h3>
-        {settings.map((setting) => (
-          <SettingField key={setting.id} setting={setting} values={values} onChange={onChangeSetting} />
-        ))}
-      </>
-    )
+/** What something is, how it can be changed, and the options behind it. The same for blocks and parts. */
+export function DetailsPanel({ catalog, design, focus, onChoose, onChangeSetting, onRemoveBlock }: Props) {
+  const settings = activeSettings(catalog, design).filter(({ owner }) => owner.kind === focus?.kind && owner.id === focus.id)
+  const fields = settings.length > 0 && (
+    <>
+      <h3>Settings</h3>
+      {settings.map((setting) => (
+        <SettingField key={setting.id} setting={setting} values={design.settings} onChange={onChangeSetting} />
+      ))}
+    </>
+  )
+  const needs = activeLinks(catalog, design).filter(({ link }) => link.block === focus?.id)
 
   if (focus?.kind === 'block') {
     const block = findBlock(catalog, focus.id)
     if (block) {
-      const settings = settingsOf(catalog, { kind: 'block', id: block.id })
       return (
         <Details title={block.label}>
           <p>{block.what}</p>
           <h3>Why it might be needed</h3>
           <p>{block.why}</p>
-          {placed.includes(block.id) && fields(settings)}
-          <Options options={{ ...block.config, ...applied(settings, values) }} />
+          {needs.map(({ link, met }) => {
+            const part = findPart(catalog, link.part)
+            const choice = findChoice(part, link.choice)
+            return (
+              <div key={link.id}>
+                <h3>Works with</h3>
+                <p>{part?.label}: {choice?.label}{met && ' (set)'}</p>
+                {!met && <button type="button" onClick={() => onChoose(link.part, link.choice)}>Set {part?.label} to {choice?.label}</button>}
+              </div>
+            )
+          })}
+          {fields}
+          <Options options={{ ...block.config, ...usable(settings, design) }} />
+          {design.blocks.includes(block.id) && (
+            <button type="button" className={`quiet ${styles.remove}`} onClick={() => onRemoveBlock(block.id)}>Remove component</button>
+          )}
         </Details>
       )
     }
@@ -45,51 +60,66 @@ export function DetailsPanel({ catalog, placed, focus, values, onChangeSetting }
   if (focus?.kind === 'part') {
     const part = findPart(catalog, focus.id)
     if (part) {
-      const change = partChange(catalog, part.id, placed)
-      const settings = settingsOf(catalog, { kind: 'part', id: part.id })
-      const shown = { ...part.options, ...change?.block.config, ...applied(settings, values) }
+      const choice = currentChoice(part, design.choices)
+      const shown = { ...part.options, ...choice?.config, ...usable(settings, design) }
       const hasDefaults = Object.entries(part.options).some(
         ([option, value]) => !(option in catalog.base.config) && shown[option] === value,
       )
       return (
         <Details title={part.label}>
           <p>{part.what}</p>
-          {change && (
-            <>
-              <h3>Changed by {change.block.label}</h3>
-              <p>{change.value} instead of {part.value}. {change.block.what}</p>
-            </>
+          {part.choices && (
+            <fieldset className={styles.choices}>
+              <legend>Choose</legend>
+              {part.choices.map((option) => (
+                <label key={option.id}>
+                  <input
+                    type="radio"
+                    name={`choice-${part.id}`}
+                    checked={option.id === choice?.id}
+                    onChange={() => onChoose(part.id, option.id)}
+                  />
+                  <span>
+                    <strong>{option.label}</strong>
+                    <small>{option.what}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
           )}
-          {fields(settings)}
+          {fields}
           <Options options={shown} />
           {hasDefaults && (
-            <p className={styles.note}>Options that are Buildroot defaults are not written to the exported config.</p>
+            <p className={styles.note}>Options that are Buildroot defaults are not written to the config.</p>
           )}
         </Details>
       )
     }
   }
-  if (focus?.kind === 'connection') {
-    const connection = findConnection(catalog, focus.pair)
-    if (connection) {
-      const labels = connection.between.map((id) => findBlock(catalog, id)?.label ?? id)
+  if (focus?.kind === 'link') {
+    const active = activeLinks(catalog, design).find(({ link }) => link.id === focus.id)
+    if (active) {
+      const { link, met } = active
+      const part = findPart(catalog, link.part)
+      const choice = findChoice(part, link.choice)
       return (
-        <Details title={connection.title}>
-          <p className={styles.note}>{labels.join(' works with ')}</p>
-          <p>{connection.explanation}</p>
+        <Details title={link.title}>
+          <p className={styles.note}>{findBlock(catalog, link.block)?.label} works with {part?.label}: {choice?.label}</p>
+          <p>{link.explanation}</p>
+          {!met && <button type="button" onClick={() => onChoose(link.part, link.choice)}>Set {part?.label} to {choice?.label}</button>}
         </Details>
       )
     }
   }
   return (
     <Details title="Details">
-      <p>Hover over a block, a connection or a part of the base system to see what it does. Click one to keep it here and change its settings.</p>
+      <p>Hover over anything on the canvas to see what it is. Click it to keep it here and change it.</p>
     </Details>
   )
 }
 
 /** Options from settings that are usable as they stand. */
-function applied(settings: readonly Setting[], values: SettingValues): ConfigFragment {
+function usable(settings: readonly Setting[], { settings: values }: Design): ConfigFragment {
   return settingOptions(settings.filter((setting) => !settingProblem(setting, settingValue(setting, values))), values)
 }
 

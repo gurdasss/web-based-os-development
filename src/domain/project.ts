@@ -1,13 +1,13 @@
-import { findBlock, findConnection, pairKey } from './catalog'
-import type { Arrangement, BlockId, BlockPair, Catalog, SettingValues } from './types'
+import { allParts, defaultChoices, findBlock, findChoice, findPart } from './catalog'
+import type { BlockId, Catalog, ChoiceId, Design, PartId, SettingValues } from './types'
 
 export const PROJECT_FORMAT = 'os-builder-project'
-/** 2 added settings. Version 1 files are still read. */
-export const PROJECT_VERSION = 2
+/** 2 added settings; 3 turned some blocks into part choices and made links automatic. Older files are still read. */
+export const PROJECT_VERSION = 3
 export const MAX_PROJECT_BYTES = 1_000_000
 export const MAX_NAME_LENGTH = 80
 const MAX_ITEMS = 1000
-const MAX_SETTING_LENGTH = 200
+const MAX_TEXT_LENGTH = 200
 
 export interface PlacedBlock {
   block: BlockId
@@ -15,7 +15,7 @@ export interface PlacedBlock {
   y: number
 }
 
-/** Saved work. Refers to blocks by id; labels and options always come from the catalog. */
+/** Saved work. Refers to blocks and choices by id; labels and options always come from the catalog. */
 export interface Project {
   format: typeof PROJECT_FORMAT
   version: typeof PROJECT_VERSION
@@ -25,7 +25,7 @@ export interface Project {
   createdAt: number
   updatedAt: number
   blocks: readonly PlacedBlock[]
-  connections: readonly BlockPair[]
+  choices: Readonly<Record<PartId, ChoiceId>>
   settings: SettingValues
 }
 
@@ -35,17 +35,17 @@ export function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME_LENGTH) || 'Untitled'
 }
 
-export function createProject(name: string, buildrootVersion: string, now = Date.now()): Project {
+export function createProject(name: string, catalog: Catalog, now = Date.now()): Project {
   return {
     format: PROJECT_FORMAT,
     version: PROJECT_VERSION,
     id: newId(),
     name: cleanName(name),
-    buildrootVersion,
+    buildrootVersion: catalog.base.buildrootVersion,
     createdAt: now,
     updatedAt: now,
     blocks: [],
-    connections: [],
+    choices: defaultChoices(catalog),
     settings: {},
   }
 }
@@ -55,8 +55,8 @@ export function copyProject(project: Project, name = project.name, now = Date.no
   return { ...project, id: newId(), name: cleanName(name), createdAt: now, updatedAt: now }
 }
 
-export function arrangementOf(project: Project): Arrangement {
-  return { blocks: project.blocks.map(({ block }) => block), connections: project.connections }
+export function designOf({ blocks, choices, settings }: Project): Design {
+  return { blocks: blocks.map(({ block }) => block), choices, settings }
 }
 
 export function serializeProject(project: Project): string {
@@ -78,36 +78,46 @@ export function parseProject(text: string): ParseResult {
     return fail('This file is not valid JSON.')
   }
   if (!isRecord(raw) || raw.format !== PROJECT_FORMAT) return fail('This is not an OS Builder project file.')
-  if (raw.version !== 1 && raw.version !== PROJECT_VERSION) return fail('This project was made by a different version of OS Builder.')
+  if (raw.version !== 1 && raw.version !== 2 && raw.version !== PROJECT_VERSION) {
+    return fail('This project was made by a different version of OS Builder.')
+  }
 
-  const { id, name, buildrootVersion, createdAt, updatedAt, blocks, connections } = raw
+  const { id, name, buildrootVersion, createdAt, updatedAt, blocks } = raw
   const settings = raw.version === 1 ? {} : raw.settings
+  const choices = raw.version === PROJECT_VERSION ? raw.choices : {}
   if (
     typeof id !== 'string' || id === '' || typeof name !== 'string' || typeof buildrootVersion !== 'string' ||
     !isTime(createdAt) || !isTime(updatedAt) ||
     !Array.isArray(blocks) || blocks.length > MAX_ITEMS || !blocks.every(isPlacedBlock) ||
-    !Array.isArray(connections) || connections.length > MAX_ITEMS || !connections.every(isPair) ||
-    !isSettings(settings)
+    !isTextRecord(choices) || !isTextRecord(settings)
   ) {
     return fail('This project file is damaged.')
   }
   if (new Set(blocks.map(({ block }) => block)).size !== blocks.length) {
     return fail('This project file is damaged: it places a block twice.')
   }
+  const project: Project = {
+    format: PROJECT_FORMAT,
+    version: PROJECT_VERSION,
+    id,
+    name: cleanName(name),
+    buildrootVersion,
+    createdAt,
+    updatedAt,
+    blocks: blocks.map(({ block, x, y }) => ({ block, x, y })),
+    choices: { ...choices },
+    settings: { ...settings },
+  }
+  return { ok: true, project: raw.version === PROJECT_VERSION ? project : blocksToChoices(project) }
+}
+
+/** Up to version 2, DHCP and ext4 were blocks; without them a system had no address, and ext2. */
+function blocksToChoices(project: Project): Project {
+  const had = (id: BlockId) => project.blocks.some(({ block }) => block === id)
   return {
-    ok: true,
-    project: {
-      format: PROJECT_FORMAT,
-      version: PROJECT_VERSION,
-      id,
-      name: cleanName(name),
-      buildrootVersion,
-      createdAt,
-      updatedAt,
-      blocks: blocks.map(({ block, x, y }) => ({ block, x, y })),
-      connections: connections.map(([a, b]) => [a, b] as const),
-      settings: { ...settings },
-    },
+    ...project,
+    blocks: project.blocks.filter(({ block }) => block !== 'dhcp' && block !== 'ext4'),
+    choices: { network: had('dhcp') ? 'dhcp' : 'none', rootfs: had('ext4') ? 'ext4' : 'ext2' },
   }
 }
 
@@ -119,16 +129,16 @@ export function fitToCatalog(project: Project, catalog: Catalog): { project: Pro
     if (!known) notices.push(`Left out the block "${block}": it is not in this catalog.`)
     return known
   })
-  const placed = new Set(blocks.map(({ block }) => block))
-  const seen = new Set<string>()
-  const connections = project.connections.filter((pair) => {
-    const key = pairKey(pair)
-    if (seen.has(key)) return false
-    seen.add(key)
-    const usable = pair.every((id) => placed.has(id)) && findConnection(catalog, pair) !== undefined
-    if (!usable) notices.push(`Left out the connection between "${pair[0]}" and "${pair[1]}".`)
-    return usable
-  })
+  for (const [part, choice] of Object.entries(project.choices)) {
+    if (findChoice(findPart(catalog, part), choice)) continue
+    notices.push(`Left out the choice "${choice}" for "${part}": it is not in this catalog.`)
+  }
+  const choices = Object.fromEntries(
+    allParts(catalog).flatMap((part) => {
+      const choice = (Object.hasOwn(project.choices, part.id) && findChoice(part, project.choices[part.id])) || part.choices?.[0]
+      return choice ? [[part.id, choice.id]] : []
+    }),
+  )
   const settings = Object.fromEntries(
     Object.entries(project.settings).filter(([id]) => {
       const known = catalog.settings.some((setting) => setting.id === id)
@@ -141,7 +151,7 @@ export function fitToCatalog(project: Project, catalog: Catalog): { project: Pro
       `Made for Buildroot ${project.buildrootVersion}; exports will now be for ${catalog.base.buildrootVersion}.`,
     )
   }
-  return { project: { ...project, buildrootVersion: catalog.base.buildrootVersion, blocks, connections, settings }, notices }
+  return { project: { ...project, buildrootVersion: catalog.base.buildrootVersion, blocks, choices, settings }, notices }
 }
 
 function newId(): string {
@@ -165,16 +175,12 @@ function isPlacedBlock(value: unknown): value is PlacedBlock {
   return isRecord(value) && typeof value.block === 'string' && isCoordinate(value.x) && isCoordinate(value.y)
 }
 
-function isSettings(value: unknown): value is Record<string, string> {
+function isTextRecord(value: unknown): value is Record<string, string> {
   if (!isRecord(value)) return false
   const entries = Object.values(value)
-  return entries.length <= MAX_ITEMS && entries.every((entry) => typeof entry === 'string' && entry.length <= MAX_SETTING_LENGTH)
+  return entries.length <= MAX_ITEMS && entries.every((entry) => typeof entry === 'string' && entry.length <= MAX_TEXT_LENGTH)
 }
 
 function isCoordinate(value: unknown): value is number {
   return typeof value === 'number' && Math.abs(value) <= 1e6
-}
-
-function isPair(value: unknown): value is [string, string] {
-  return Array.isArray(value) && value.length === 2 && value.every((id) => typeof id === 'string')
 }
