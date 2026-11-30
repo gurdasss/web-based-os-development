@@ -38,7 +38,7 @@ export const fixtureCatalog: Catalog = {
       config: { BR2_A: true, BR2_OVERRIDABLE: 'a' },
     },
     { id: 'b', label: 'Block B', category: 'Two', what: 'What B is.', why: 'Why B.', config: { BR2_B: false } },
-    { id: 'c', label: 'Block C', category: 'Two', what: 'What C is.', why: 'Why C.', config: { BR2_C: 3 } },
+    { id: 'c', label: 'Block C', category: 'Two', what: 'What C is.', why: 'Why C.', config: { BR2_C: true } },
   ],
   links: [
     { id: 'b-fancy', block: 'b', part: 'disk', choice: 'fancy', title: 'B on fancy', explanation: 'What B gets from a fancy disk.' },

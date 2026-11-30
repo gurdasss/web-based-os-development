@@ -58,10 +58,10 @@ reimplementation of what Buildroot already does well.
   curated subset, not general-purpose.
 - **Does not support Yocto, FreeBSD, or any non-Buildroot target in v1.**
 - **No account system, no cloud save, no multi-user collaboration in v1.**
-  Projects are kept in the user's own browser and can be exported to and
-  imported from project files.
+  Projects are kept in the user's own browser and can be downloaded as
+  project files and imported again.
 - **No AI/LLM-driven suggestions or auto-configuration in v1.** The
-  educational content (hover explanations, link explanations) is
+  educational content (hover and link explanations) is
   authored/curated content, not generated per-session.
 
 ## Grounding phase (prerequisite, before UI work starts)
@@ -75,14 +75,14 @@ baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
 
 ## Planned architecture (v1)
 - **Client-side only, no required backend.** The app generates a `.config`
-  file in-browser from the user's block arrangement and offers it as a
+  file in-browser from the user's design and offers it as a
   direct download. No server-side build or storage needed for v1.
 - **Stack**: React + TypeScript + Vite for the app shell; React Flow for
-  the canvas (dragging, panning and zooming). Node.js is
-  used only for local dev tooling (running Vite), not as a runtime
-  dependency of the shipped app.
+  the canvas (dragging, panning and zooming). Node.js is used only for
+  local dev tooling (running Vite), not as a runtime dependency of the
+  shipped app.
 - No state-management library beyond React's own `useState`/`useReducer`
-  and React Flow's built-in node/edge state — the state surface is modest
+  and React Flow's built-in node state — the state surface is modest
   enough not to need one for v1.
 - No CSS framework — plain CSS/CSS modules are sufficient for this UI's
   narrow styling needs.

@@ -40,26 +40,15 @@ Rules spanning several files:
 - Tested means: part choices and blocks exactly equal a combination, its links are met, and settings are within limits. New projects start at every part's first choice, which is a tested system. A combination is listed only if exactly that system was booted, with `evidence` naming the experiment; `catalog.test.ts` checks the exports.
 - A choice or block may override the base; two of them disagreeing on an option is an error, never last-wins.
 - Settings (`src/catalog/settings.ts`, logic in `src/domain/settings.ts`) belong to a part, one choice of a part, or a block. Defaults are the booted values and only changed ones are stored and exported. Buildroot pastes some into shell commands and projects can be imported from strangers, so text patterns must admit only plain characters; `build()` enforces them, not just the form.
-- Project files are versioned; `parseProject` converts older ones. Opening a project must not save it: content the catalog lacks stays in storage until the user edits.
+- Project files have one version; others are refused. Opening a project must not save it: content the catalog lacks stays in storage until the user edits.
 - `Editor` holds the one selection (block, part or link); React Flow's own selection is off. Details follow the selection, hovering only previews, and a focused text field must not be replaced by a hover.
 - A React Flow node's id is its block id, so a block can be placed only once. The base system and links are drawn in React Flow's viewport portal, not as nodes; `baseLayout.ts` positions them.
-- The build result is computed live from the design; nothing caches it.
 - React Flow is v13 (no `colorMode`): change handlers receive a changeset object, not v12's array.
 
-## Architecture (v1)
+## Stack and scope
 
-- **Stack**: React + TypeScript + Vite, with React Flow for the node/connection canvas. Node.js is dev tooling only.
-- **Client-side only**: no backend. The `.config` is generated in-browser and downloaded along with a short README on using it with a real Buildroot checkout. The app never builds or boots anything itself.
-- **State**: `useState`/`useReducer` plus React Flow's node/edge state. No state-management library.
-- **Styling**: plain CSS / CSS modules. No CSS framework. Dark theme only; colors are variables in `src/index.css`.
+React + TypeScript + Vite, React Flow for the canvas, plain CSS modules, dark theme only (colors are variables in `src/index.css`). Client-side only. No state-management library, CSS framework or router library. See `README.md` for what is out of scope; in particular:
 
-Flow: OS Garage (projects) → editor → choose how the base system's parts are, and add blocks from the search window (hover explains everything) → links show what a block relies on → live status and "Build" → config download.
-
-## Scope constraints
-
-- A block is a bounded set of Buildroot config toggles. Output must be a working Buildroot `.config`.
-- Expose a small curated subset of options, not Buildroot's full option surface.
-- Validate against hard-coded known-good combinations; don't build general Kconfig dependency resolution. Invalid combinations must be prevented or flagged, never silently exported.
-- Hover and link explanations are authored, curated content; no LLM-driven suggestions or per-session generation.
-- The kernel is a block configured through Buildroot's kernel-config passthrough; explaining kernel internals (scheduler, VFS, memory manager) is out of scope.
-- No Yocto, FreeBSD, or other non-Buildroot targets; no accounts, cloud save, or collaboration (projects live in localStorage and exported files).
+- Expose a small curated subset of options, not Buildroot's full option surface, and no general Kconfig dependency resolution.
+- Explanations are authored content; no LLM-driven suggestions.
+- Kernel internals, non-Buildroot targets, accounts and cloud save are out of scope.

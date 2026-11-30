@@ -70,14 +70,6 @@ kbd {
 .react-flow {
   --xy-background-color: var(--canvas);
   --xy-background-pattern-color: #444;
-  --xy-edge-stroke: #77736b;
-  --xy-edge-stroke-width: 1.5;
-  --xy-edge-stroke-selected: var(--accent);
-  --xy-edge-label-background-color: var(--canvas);
-  --xy-edge-label-color: var(--muted);
-  --xy-connectionline-stroke: var(--accent);
-  --xy-handle-background-color: var(--muted);
-  --xy-handle-border-color: var(--panel);
   --xy-controls-button-background-color: var(--panel);
   --xy-controls-button-background-color-hover: var(--hover);
   --xy-controls-button-color: var(--muted);

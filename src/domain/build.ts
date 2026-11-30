@@ -3,11 +3,8 @@ import { mergeConfig, serializeConfig } from './config'
 import { activeSettings, describeSetting, isCustom, settingOptions, settingProblem, settingValue } from './settings'
 import type { Catalog, Combination, Design } from './types'
 
-export type BuildIssueCode =
-  | 'catalog-empty' | 'unknown-block' | 'unknown-choice' | 'link-not-met' | 'not-tested' | 'config-conflict' | 'invalid-setting'
-
-export interface BuildIssue {
-  code: BuildIssueCode
+interface BuildIssue {
+  code: 'link-not-met' | 'not-tested' | 'config-conflict' | 'invalid-setting'
   /** A few words, for the status line. */
   summary: string
   message: string
@@ -25,19 +22,8 @@ export type BuildResult =
  * exported unless all of that holds.
  */
 export function build(design: Design, catalog: Catalog): BuildResult {
-  if (catalog.combinations.length === 0) {
-    return { ok: false, issues: [{ code: 'catalog-empty', summary: 'Nothing tested yet', message: 'No tested systems exist yet. They come from the grounding phase.' }] }
-  }
   const issues: BuildIssue[] = []
   const placed = new Set(design.blocks)
-  for (const id of placed) {
-    if (!findBlock(catalog, id)) issues.push({ code: 'unknown-block', summary: 'Unknown component', message: `Unknown component "${id}".` })
-  }
-  for (const [id, choice] of Object.entries(design.choices)) {
-    if (!findChoice(findPart(catalog, id), choice)) {
-      issues.push({ code: 'unknown-choice', summary: 'Unknown choice', message: `Unknown choice "${choice}" for "${id}".` })
-    }
-  }
   for (const { link, met } of activeLinks(catalog, design)) {
     if (met) continue
     const part = findPart(catalog, link.part)

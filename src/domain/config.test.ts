@@ -11,10 +11,10 @@ describe('config', () => {
 
   it('serializes every value kind', () => {
     const text = serializeConfig(fixtureCatalog.base, {
-      BR2_Y: true, BR2_N: false, BR2_NUM: 42, BR2_STR: 'say "hi" \\ bye', BR2_EMPTY: '',
+      BR2_Y: true, BR2_N: false, BR2_STR: 'say "hi" \\ bye', BR2_EMPTY: '',
     })
     expect(text.split('\n').slice(2)).toEqual([
-      'BR2_Y=y', '# BR2_N is not set', 'BR2_NUM=42', 'BR2_STR="say \\"hi\\" \\\\ bye"', 'BR2_EMPTY=""', '',
+      'BR2_Y=y', '# BR2_N is not set', 'BR2_STR="say \\"hi\\" \\\\ bye"', 'BR2_EMPTY=""', '',
     ])
   })
 

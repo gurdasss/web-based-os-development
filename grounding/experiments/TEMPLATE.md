@@ -16,6 +16,6 @@
 - What broke, with the error text:
 
 ## Worth teaching?
-- Block(s) and the options each stands for:
-- Connections, and what the combination provides:
-- Verified combination (the exact set of blocks):
+- Block or part choice, and the options it stands for:
+- Links, and what the two provide together:
+- Tested combination (the exact choices and blocks):

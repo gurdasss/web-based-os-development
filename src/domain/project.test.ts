@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { catalog as shipped } from '../catalog'
 import { fixtureCatalog as catalog } from '../test/fixtures'
-import { build } from './build'
-import { copyProject, createProject, designOf, fitToCatalog, parseProject, projectFilename, serializeProject, type Project } from './project'
+import { copyProject, createProject, fitToCatalog, parseProject, projectFilename, serializeProject, type Project } from './project'
 
 const sample: Project = {
   ...createProject('  My   OS ', catalog, 1000),
@@ -30,7 +28,7 @@ describe('project files', () => {
     expect(error('nope')).toContain('not valid JSON')
     expect(error('[]')).toContain('not an OS Builder project')
     expect(error('x'.repeat(1_000_001))).toContain('too large')
-    expect(error({ version: 4 })).toContain('different version')
+    expect(error({ version: 2 })).toContain('different version')
     for (const change of [
       { id: 5 }, { id: '' }, { updatedAt: 'now' }, { blocks: {} }, { blocks: [{ block: 'a', x: null, y: 0 }] },
       { blocks: [{ block: 'a', x: 0, y: 0 }, { block: 'a', x: 1, y: 1 }] }, { choices: undefined }, { choices: { disk: 1 } },
@@ -64,30 +62,5 @@ describe('project files', () => {
   it('get safe filenames', () => {
     expect(projectFilename('../My OS: v2!')).toBe('my-os-v2.osbuilder.json')
     expect(projectFilename('日本')).toBe('project.osbuilder.json')
-  })
-})
-
-describe('older project files', () => {
-  const old = (version: 1 | 2, blocks: string[], settings?: object) => {
-    const result = parseProject(JSON.stringify({
-      ...sample, version, choices: undefined, settings, buildrootVersion: shipped.base.buildrootVersion,
-      blocks: blocks.map((block, x) => ({ block, x, y: 0 })), connections: [['dhcp', 'dropbear']],
-    }))
-    if (!result.ok) throw new Error(result.error)
-    return fitToCatalog(result.project, shipped)
-  }
-
-  it('turn DHCP and ext4 blocks into choices, losing nothing', () => {
-    const { project, notices } = old(2, ['dhcp', 'dropbear'], { hostname: 'box', 'dhcp-interface': 'eth1' })
-    expect(notices).toEqual([])
-    expect(designOf(project)).toEqual({
-      blocks: ['dropbear'], choices: { network: 'dhcp', rootfs: 'ext2' }, settings: { hostname: 'box', 'dhcp-interface': 'eth1' },
-    })
-    expect(build(designOf(project), shipped)).toMatchObject({ ok: true, combination: { id: 'dropbear' } })
-    expect(build(designOf(old(1, ['ext4', 'dhcp']).project), shipped)).toMatchObject({ ok: true, combination: { id: 'ext4' } })
-  })
-
-  it('keep meaning no address when they had no DHCP block', () => {
-    expect(old(1, []).project.choices).toEqual({ network: 'none', rootfs: 'ext2' })
   })
 })

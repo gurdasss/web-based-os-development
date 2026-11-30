@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type Route = { page: 'garage' } | { page: 'project'; id: string }
+type Route = { page: 'garage' } | { page: 'project'; id: string }
 
 export const garagePath = '#/'
 export const projectPath = (id: string) => `#/p/${encodeURIComponent(id)}`

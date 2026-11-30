@@ -6,7 +6,7 @@ export interface ConfigSource {
   config: ConfigFragment
 }
 
-export interface ConfigConflict {
+interface ConfigConflict {
   option: string
   labels: [string, string]
 }
@@ -40,7 +40,6 @@ export function mergeConfig(
 export function formatOption(option: string, value: ConfigValue): string {
   if (value === true) return `${option}=y`
   if (value === false) return `# ${option} is not set`
-  if (typeof value === 'number') return `${option}=${value}`
   if (/[\r\n]/.test(value)) throw new Error(`${option}: value must be a single line`)
   return `${option}="${value.replace(/[\\"]/g, '\\$&')}"`
 }

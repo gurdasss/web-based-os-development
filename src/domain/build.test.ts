@@ -40,10 +40,8 @@ describe('build', () => {
   })
 
   it('refuses unknown blocks and choices', () => {
-    expect(codes(run({ blocks: ['nope'] }))).toEqual(['unknown-block'])
-    expect(codes(run({ choices: { disk: 'nope' } }))).toEqual(['unknown-choice'])
-    expect(codes(run({ choices: { nope: 'plain' } }))).toEqual(['unknown-choice'])
-    expect(codes(run({ choices: { fixed: 'x' } }))).toEqual(['unknown-choice'])
+    expect(codes(run({ blocks: ['nope'] }))).toEqual(['not-tested'])
+    expect(codes(run({ choices: { disk: 'nope' } }))).toEqual(['not-tested'])
   })
 
   it('never exports conflicting options', () => {
@@ -52,10 +50,6 @@ describe('build', () => {
       blocks: catalog.blocks.map((b) => (b.id === 'b' ? { ...b, config: { BR2_FANCY: false } } : b)),
     }
     expect(codes(run({ choices: { disk: 'fancy' }, blocks: ['b'] }, conflicting))).toEqual(['config-conflict'])
-  })
-
-  it('reports an empty catalog', () => {
-    expect(codes(run({}, { ...shipped, combinations: [] }))).toEqual(['catalog-empty'])
   })
 })
 

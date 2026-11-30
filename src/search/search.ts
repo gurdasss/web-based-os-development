@@ -18,7 +18,7 @@ export interface Entry {
   options: ConfigFragment
 }
 
-export interface EntryGroup {
+interface EntryGroup {
   category: string
   entries: Entry[]
 }

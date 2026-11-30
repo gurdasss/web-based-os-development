@@ -1,5 +1,5 @@
-/** true => `KEY=y`, false => `# KEY is not set`, string => quoted, number => bare. */
-export type ConfigValue = boolean | string | number
+/** true => `KEY=y`, false => `# KEY is not set`, string => quoted. */
+export type ConfigValue = boolean | string
 export type ConfigFragment = Readonly<Record<string, ConfigValue>>
 
 export type BlockId = string
@@ -71,8 +71,8 @@ export interface BaseConfig {
   layers: readonly { label: string; parts: readonly Part[] }[]
 }
 
-/** What a setting or explanation belongs to. A setting may apply to one choice of a part only. */
-export type SettingOwner = { kind: 'part'; id: PartId; choice?: ChoiceId } | { kind: 'block'; id: BlockId }
+/** What a setting belongs to. It may apply to one choice of a part only. */
+type SettingOwner = { kind: 'part'; id: PartId; choice?: ChoiceId } | { kind: 'block'; id: BlockId }
 
 /** Something the user may change, within limits. Values are kept as typed, as strings. */
 export type Setting = {

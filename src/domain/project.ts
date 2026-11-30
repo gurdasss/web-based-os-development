@@ -1,15 +1,14 @@
 import { allParts, defaultChoices, findBlock, findChoice, findPart } from './catalog'
 import type { BlockId, Catalog, ChoiceId, Design, PartId, SettingValues } from './types'
 
-export const PROJECT_FORMAT = 'os-builder-project'
-/** 2 added settings; 3 turned some blocks into part choices and made links automatic. Older files are still read. */
-export const PROJECT_VERSION = 3
+const PROJECT_FORMAT = 'os-builder-project'
+const PROJECT_VERSION = 3
 export const MAX_PROJECT_BYTES = 1_000_000
 export const MAX_NAME_LENGTH = 80
 const MAX_ITEMS = 1000
 const MAX_TEXT_LENGTH = 200
 
-export interface PlacedBlock {
+interface PlacedBlock {
   block: BlockId
   x: number
   y: number
@@ -22,14 +21,13 @@ export interface Project {
   id: string
   name: string
   buildrootVersion: string
-  createdAt: number
   updatedAt: number
   blocks: readonly PlacedBlock[]
   choices: Readonly<Record<PartId, ChoiceId>>
   settings: SettingValues
 }
 
-export type ParseResult = { ok: true; project: Project } | { ok: false; error: string }
+type ParseResult = { ok: true; project: Project } | { ok: false; error: string }
 
 export function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME_LENGTH) || 'Untitled'
@@ -42,7 +40,6 @@ export function createProject(name: string, catalog: Catalog, now = Date.now()):
     id: newId(),
     name: cleanName(name),
     buildrootVersion: catalog.base.buildrootVersion,
-    createdAt: now,
     updatedAt: now,
     blocks: [],
     choices: defaultChoices(catalog),
@@ -52,7 +49,7 @@ export function createProject(name: string, catalog: Catalog, now = Date.now()):
 
 /** Same contents under a new id, so a copy or import never replaces an existing project. */
 export function copyProject(project: Project, name = project.name, now = Date.now()): Project {
-  return { ...project, id: newId(), name: cleanName(name), createdAt: now, updatedAt: now }
+  return { ...project, id: newId(), name: cleanName(name), updatedAt: now }
 }
 
 export function designOf({ blocks, choices, settings }: Project): Design {
@@ -78,16 +75,12 @@ export function parseProject(text: string): ParseResult {
     return fail('This file is not valid JSON.')
   }
   if (!isRecord(raw) || raw.format !== PROJECT_FORMAT) return fail('This is not an OS Builder project file.')
-  if (raw.version !== 1 && raw.version !== 2 && raw.version !== PROJECT_VERSION) {
-    return fail('This project was made by a different version of OS Builder.')
-  }
+  if (raw.version !== PROJECT_VERSION) return fail('This project was made by a different version of OS Builder.')
 
-  const { id, name, buildrootVersion, createdAt, updatedAt, blocks } = raw
-  const settings = raw.version === 1 ? {} : raw.settings
-  const choices = raw.version === PROJECT_VERSION ? raw.choices : {}
+  const { id, name, buildrootVersion, updatedAt, blocks, choices, settings } = raw
   if (
     typeof id !== 'string' || id === '' || typeof name !== 'string' || typeof buildrootVersion !== 'string' ||
-    !isTime(createdAt) || !isTime(updatedAt) ||
+    !isTime(updatedAt) ||
     !Array.isArray(blocks) || blocks.length > MAX_ITEMS || !blocks.every(isPlacedBlock) ||
     !isTextRecord(choices) || !isTextRecord(settings)
   ) {
@@ -102,23 +95,12 @@ export function parseProject(text: string): ParseResult {
     id,
     name: cleanName(name),
     buildrootVersion,
-    createdAt,
     updatedAt,
     blocks: blocks.map(({ block, x, y }) => ({ block, x, y })),
     choices: { ...choices },
     settings: { ...settings },
   }
-  return { ok: true, project: raw.version === PROJECT_VERSION ? project : blocksToChoices(project) }
-}
-
-/** Up to version 2, DHCP and ext4 were blocks; without them a system had no address, and ext2. */
-function blocksToChoices(project: Project): Project {
-  const had = (id: BlockId) => project.blocks.some(({ block }) => block === id)
-  return {
-    ...project,
-    blocks: project.blocks.filter(({ block }) => block !== 'dhcp' && block !== 'ext4'),
-    choices: { network: had('dhcp') ? 'dhcp' : 'none', rootfs: had('ext4') ? 'ext4' : 'ext2' },
-  }
+  return { ok: true, project }
 }
 
 /** Leaves out whatever the current catalog can't represent, and says what was left out. */
