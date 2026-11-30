@@ -17,6 +17,14 @@ TREE="$WORK/buildroot-$VERSION"
 
 strip_windows_path() { printf '%s' "$1" | tr ':' '\n' | grep -v '^/mnt/' | paste -sd: -; }
 
+# Buildroot defaults to one job per CPU, which can exhaust WSL's memory while
+# compiling GCC and take the whole distribution down. Allow ~1.5 GB per job.
+default_jobs() {
+  awk -v cpus="$(nproc)" '/^MemTotal:/ {
+    n = int($2 / 1572864); if (n < 1) n = 1; if (n > cpus) n = cpus; print n
+  }' /proc/meminfo
+}
+
 fetch() {
   mkdir -p "$WORK"
   if [[ ! -f $ARCHIVE ]]; then
@@ -52,7 +60,9 @@ case "${1:-}" in
     fetch
     # Keep an existing .config so experiment changes survive a rebuild.
     [[ -f $TREE/.config ]] || make -C "$TREE" qemu_x86_64_defconfig
-    make -C "$TREE"
+    jobs="${JOBS:-$(default_jobs)}"
+    echo "Building with $jobs parallel job(s); set JOBS=n to change."
+    make -C "$TREE" BR2_JLEVEL="$jobs"
     ;;
   run) exec "$TREE/output/images/start-qemu.sh" --serial-only ;;
   *) echo "usage: $0 fetch|build|run" >&2; exit 2 ;;
