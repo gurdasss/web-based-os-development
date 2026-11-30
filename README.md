@@ -71,7 +71,7 @@ one option at a time (init system, filesystem type, a package) to see what
 actually changes and what breaks. This determines which of Buildroot's many
 options are the meaningful, teachable ones worth exposing as blocks —
 rather than guessing at a component list up front. Status: in progress;
-baseline, ext4 and dropbear each built and booted.
+baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
 
 ## Planned architecture (v1)
 - **Client-side only, no required backend.** The app generates a `.config`
