@@ -1,7 +1,8 @@
 import type { BaseConfig } from '../domain/types'
 
 /**
- * configs/qemu_x86_64_defconfig from Buildroot 2026.02.3, option for option.
+ * configs/qemu_x86_64_defconfig from Buildroot 2026.02.3, minus BR2_SYSTEM_DHCP,
+ * which is the "dhcp" block (see grounding/experiments/004-no-dhcp.md).
  * It names files and symbols of that release, so keep the version in sync with
  * grounding/setup.sh and re-copy the defconfig when bumping it.
  */
@@ -13,7 +14,6 @@ export const base: BaseConfig = {
     BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_18: true,
     BR2_GLOBAL_PATCH_DIR: 'board/qemu/patches',
     BR2_DOWNLOAD_FORCE_CHECK_HASHES: true,
-    BR2_SYSTEM_DHCP: 'eth0',
     BR2_ROOTFS_POST_BUILD_SCRIPT: 'board/qemu/x86_64/post-build.sh',
     BR2_ROOTFS_POST_IMAGE_SCRIPT: 'board/qemu/post-image.sh',
     BR2_ROOTFS_POST_SCRIPT_ARGS: '$(BR2_DEFCONFIG)',

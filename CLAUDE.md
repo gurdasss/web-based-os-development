@@ -8,9 +8,9 @@ OS Builder: a visual, educational web app where users drag and connect Linux sub
 
 ## Status
 
-v0.0.1: the app shell works, but `src/catalog/index.ts` deliberately ships no blocks, connections or combinations.
+v0.0.1: the app works with a small catalog (DHCP, dropbear, ext4) taken from grounding experiments 001-004.
 
-The README makes a **grounding phase** a prerequisite for choosing them: hand-building and booting Buildroot configs in QEMU (see `grounding/README.md`). Don't invent catalog content; add it only from results recorded in `grounding/experiments/`, and ask if there are none.
+The README makes a **grounding phase** a prerequisite for catalog content: hand-building and booting Buildroot configs in QEMU (see `grounding/README.md`). Don't invent catalog content; add it only from results recorded in `grounding/experiments/`, and ask if there are none.
 
 ## Commands
 
@@ -26,13 +26,14 @@ TypeScript is held at 6.0.x because typescript-eslint doesn't support 7 yet.
 ## Code structure
 
 - `src/domain/`: pure logic, no React. `build.ts` is the only path to an exported config: it matches the arrangement to a combination, checks connections, merges options (`config.ts`) and serializes.
-- `src/catalog/`: shipped content. `base.ts` is upstream's `qemu_x86_64_defconfig` verbatim; its Buildroot version must match `grounding/setup.sh`.
+- `src/catalog/`: shipped content. `base.ts` is upstream's `qemu_x86_64_defconfig` minus `BR2_SYSTEM_DHCP`, which is the `dhcp` block; its Buildroot version must match `grounding/setup.sh`.
 - `src/components/` + `App.tsx`: UI. `App` takes the catalog as a prop so tests can pass `src/test/fixtures.ts` (made-up options; never import it from app code).
 
 Rules spanning several files:
 
 - The exported file is in defconfig form (chosen options only); the user's Buildroot expands it with `make defconfig BR2_DEFCONFIG=...`.
 - Valid means: blocks exactly equal a combination, its required connections are drawn, and any extra connections are described in the catalog. Connections are undirected (`pairKey`).
+- A combination is listed only if that exact set of blocks was booted, with `evidence` naming the experiment; `catalog.test.ts` checks the exports.
 - Blocks may override the base; two blocks disagreeing on an option is an error, never last-wins.
 - A React Flow node's id is its block id, so a block can be placed only once.
 - Build results are tied to the arrangement they came from and disappear when it changes.

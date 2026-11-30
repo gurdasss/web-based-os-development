@@ -110,6 +110,6 @@ OS's subsystems and their relationships legible before (or instead of,
 depending on the learner's goals) diving into implementation-level study.
 
 ## Status
-v0.0.1: app scaffold with an intentionally empty block catalog. Grounding
+v0.0.1: working app with a small catalog (DHCP, dropbear, ext4). Grounding
 phase (manual Buildroot + QEMU experimentation) in progress: results are
 recorded in `grounding/experiments/`; see `grounding/README.md`. Run the app with `npm install` and `npm run dev`.

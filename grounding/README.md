@@ -1,7 +1,7 @@
 # Grounding phase
 
 Build and boot real Buildroot configs by hand to find out which options are worth
-exposing as blocks. `src/catalog/` stays empty until results exist here.
+exposing as blocks. `src/catalog/` only contains what results here support.
 
 1. `grounding/setup.sh build` builds the unmodified `qemu_x86_64_defconfig` baseline
    in `grounding/work/` (gitignored). Boot it with `grounding/setup.sh run [FILE]` (FILE records the console); QEMU is
