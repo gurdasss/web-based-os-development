@@ -1,0 +1,18 @@
+.title { margin: 0 0 0.75rem; font-size: 1rem; }
+.category { margin: 1rem 0 0.4rem; font-size: 0.8rem; color: var(--muted); }
+.empty { color: var(--muted); font-size: 0.9rem; }
+
+.item {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: grab;
+}
+
+.item[aria-disabled='true'] { opacity: 0.5; cursor: default; }

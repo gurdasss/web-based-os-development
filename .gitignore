@@ -1,0 +1,14 @@
+node_modules/
+dist/
+grounding/work/
+*.local
+*.tsbuildinfo
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.DS_Store
+.vscode/
+.idea/

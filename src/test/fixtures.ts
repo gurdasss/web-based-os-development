@@ -1,0 +1,26 @@
+import type { Catalog } from '../domain/types'
+
+/** Made-up catalog for tests. Not real Buildroot options; never import it from app code. */
+export const fixtureCatalog: Catalog = {
+  base: {
+    buildrootVersion: '0000.00',
+    defconfigName: 'test_defconfig',
+    config: { BR2_BASE: true, BR2_OVERRIDABLE: 'base' },
+  },
+  blocks: [
+    {
+      id: 'a', label: 'Block A', category: 'One', what: 'What A is.', why: 'Why A.',
+      config: { BR2_A: true, BR2_OVERRIDABLE: 'a' },
+    },
+    { id: 'b', label: 'Block B', category: 'Two', what: 'What B is.', why: 'Why B.', config: { BR2_B: false } },
+    { id: 'c', label: 'Block C', category: 'Two', what: 'What C is.', why: 'Why C.', config: { BR2_C: 3 } },
+  ],
+  connections: [
+    { between: ['a', 'b'], title: 'A with B', explanation: 'What A and B provide.' },
+    { between: ['b', 'c'], title: 'B with C', explanation: 'What B and C provide.' },
+  ],
+  combinations: [
+    { id: 'ab', label: 'A + B', blocks: ['a', 'b'], requiredConnections: [['a', 'b']], evidence: 'test' },
+    { id: 'abc', label: 'A + B + C', blocks: ['a', 'b', 'c'], requiredConnections: [['a', 'b']], evidence: 'test' },
+  ],
+}
