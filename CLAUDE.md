@@ -19,7 +19,7 @@ The README makes a **grounding phase** a prerequisite for choosing them: hand-bu
 - `npm run lint`, `npm run typecheck`
 - `npm test`: all tests once (`npm run test:watch` to watch)
 - `npx vitest run src/domain/build.test.ts -t "connection direction"`: one file / one test by name
-- `grounding/setup.sh fetch|build|run`: pinned Buildroot baseline in `grounding/work/` (gitignored; very long build, so don't run unprompted)
+- `grounding/setup.sh fetch|build|run [FILE]`: pinned Buildroot baseline in `grounding/work/` (gitignored; very long build, so don't run unprompted)
 
 TypeScript is held at 6.0.x because typescript-eslint doesn't support 7 yet.
 

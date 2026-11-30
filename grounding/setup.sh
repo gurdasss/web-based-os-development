@@ -5,6 +5,7 @@
 #   grounding/setup.sh fetch    download, verify and unpack only
 #   grounding/setup.sh build    also configure (if needed) and build
 #   grounding/setup.sh run      boot the result in QEMU (Ctrl-A X quits)
+#   grounding/setup.sh run FILE same, recording the console session to FILE
 set -euo pipefail
 
 VERSION=2026.02.3 # keep in sync with src/catalog/base.ts
@@ -64,6 +65,12 @@ case "${1:-}" in
     echo "Building with $jobs parallel job(s); set JOBS=n to change."
     make -C "$TREE" BR2_JLEVEL="$jobs"
     ;;
-  run) exec "$TREE/output/images/start-qemu.sh" --serial-only ;;
-  *) echo "usage: $0 fetch|build|run" >&2; exit 2 ;;
+  run)
+    qemu="$TREE/output/images/start-qemu.sh"
+    if [[ -n ${2:-} ]]; then
+      exec script -q -c "'$qemu' --serial-only" "$2"
+    fi
+    exec "$qemu" --serial-only
+    ;;
+  *) echo "usage: $0 fetch|build|run [FILE]" >&2; exit 2 ;;
 esac

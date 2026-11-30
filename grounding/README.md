@@ -4,7 +4,7 @@ Build and boot real Buildroot configs by hand to find out which options are wort
 exposing as blocks. `src/catalog/` stays empty until results exist here.
 
 1. `grounding/setup.sh build` builds the unmodified `qemu_x86_64_defconfig` baseline
-   in `grounding/work/` (gitignored). Boot it with `grounding/setup.sh run`; QEMU is
+   in `grounding/work/` (gitignored). Boot it with `grounding/setup.sh run [FILE]` (FILE records the console); QEMU is
    built by Buildroot itself.
 2. Copy `experiments/TEMPLATE.md` to `experiments/NNN-name.md` and record the baseline.
 3. Change **one** option (init system, filesystem type, a package) with
