@@ -1,4 +1,5 @@
 import { mergeConfig } from './config'
+import { settingProblem } from './settings'
 import type { BasePart, BlockDefinition, BlockId, BlockPair, Catalog, ConnectionDefinition } from './types'
 
 /** Order-independent identity of a connection. */
@@ -51,6 +52,26 @@ export function checkCatalog(catalog: Catalog): string[] {
     for (const key of Object.keys(block.config)) {
       if (!/^BR2_[A-Za-z0-9_]+$/.test(key)) problems.push(`Block "${block.id}": invalid option "${key}"`)
     }
+  }
+
+  const settingIds = new Set<string>()
+  const settingOptions = new Set<string>()
+  for (const setting of catalog.settings) {
+    const where = `Setting "${setting.id}"`
+    if (settingIds.has(setting.id)) problems.push(`Duplicate setting id "${setting.id}"`)
+    if (settingOptions.has(setting.option)) problems.push(`${where}: ${setting.option} already has a setting`)
+    settingIds.add(setting.id)
+    settingOptions.add(setting.option)
+    if (settingProblem(setting, setting.default)) problems.push(`${where}: its default breaks its own rule`)
+    const { kind, id } = setting.owner
+    const shown = kind === 'part' ? parts.find((part) => part.id === id)?.options : findBlock(catalog, id)?.config
+    if (!shown) problems.push(`${where}: unknown ${kind} "${id}"`)
+    else {
+      const value = setting.kind === 'mebibytes' ? `${setting.default}M` : setting.default
+      if (shown[setting.option] !== value) problems.push(`${where}: its ${kind} does not have ${setting.option} at the default`)
+    }
+    const others = catalog.blocks.filter((block) => !(kind === 'block' && block.id === id) && setting.option in block.config)
+    for (const block of others) problems.push(`${where}: block "${block.id}" also sets ${setting.option}`)
   }
 
   const described = new Set<string>()

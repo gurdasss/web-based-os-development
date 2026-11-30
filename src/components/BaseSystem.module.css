@@ -28,7 +28,8 @@
   pointer-events: all;
 }
 .part:hover { background: #f2ede033; border-color: #f2ede066; }
-.part[data-changed] { border-color: var(--accent); }
+.part[data-changed] { border-color: #d8b77a80; }
+.part[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .part > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .partLabel { font-size: 11.5px; color: #c4bfb3; }
 .was { margin-left: 4px; opacity: 0.8; }

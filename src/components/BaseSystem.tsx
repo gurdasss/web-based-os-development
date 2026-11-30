@@ -1,20 +1,23 @@
 import { ViewportPortal } from '@xyflow/react'
 import { partChange } from '../domain/catalog'
-import type { BlockId, Catalog } from '../domain/types'
+import { describeSetting, isCustom, settingsOf } from '../domain/settings'
+import type { BlockId, Catalog, SettingValues } from '../domain/types'
 import { HEADER, ROW, type Rect } from './baseLayout'
 import styles from './BaseSystem.module.css'
-import type { Focus } from './DetailsPanel'
 
 interface Props {
   catalog: Catalog
   placed: readonly BlockId[]
   region: Rect
   foundationTop: number
-  onFocus: (focus: Focus) => void
+  values: SettingValues
+  selected: string | null
+  onHover: (part: string | null) => void
+  onSelect: (part: string) => void
 }
 
 /** What every system already has, drawn behind the blocks. */
-export function BaseSystem({ catalog, placed, region, foundationTop, onFocus }: Props) {
+export function BaseSystem({ catalog, placed, region, foundationTop, values, selected, onHover, onSelect }: Props) {
   return (
     <ViewportPortal>
       <section
@@ -32,23 +35,32 @@ export function BaseSystem({ catalog, placed, region, foundationTop, onFocus }: 
               <span className={styles.layerLabel}>{layer.label}</span>
               {layer.parts.map((part) => {
                 const change = partChange(catalog, part.id, placed)
-                const focus = () => onFocus({ kind: 'part', id: part.id })
+                const settings = settingsOf(catalog, { kind: 'part', id: part.id })
+                const custom = settings.filter((setting) => isCustom(setting, values))
+                // A part that just shows a setting, like the hostname, shows its current value.
+                const shownSetting = custom.find((setting) => setting.default === part.value)
+                const extra = custom.filter((setting) => setting !== shownSetting).map((setting) => describeSetting(setting, values))
+                const changed = change !== null || custom.length > 0
+                const value = shownSetting ? describeSetting(shownSetting, values) : (change?.value ?? part.value)
                 return (
                   <button
                     key={part.id}
                     type="button"
                     data-base-part
                     className={`${styles.part} nodrag`}
-                    data-changed={change ? '' : undefined}
-                    onMouseEnter={focus}
-                    onFocus={focus}
-                    onClick={focus}
+                    data-changed={changed ? '' : undefined}
+                    aria-pressed={part.id === selected}
+                    onMouseEnter={() => onHover(part.id)}
+                    onMouseLeave={() => onHover(null)}
+                    onFocus={() => onHover(part.id)}
+                    onBlur={() => onHover(null)}
+                    onClick={() => onSelect(part.id)}
                   >
                     <span className={styles.partLabel}>
                       {part.label}
-                      {change && <span className={styles.was}> was {part.value}</span>}
+                      {(change || shownSetting) && <span className={styles.was}> was {part.value}</span>}
                     </span>
-                    <span className={styles.value}>{change?.value ?? part.value}</span>
+                    <span className={styles.value}>{[value, ...extra].join(', ')}</span>
                   </button>
                 )
               })}

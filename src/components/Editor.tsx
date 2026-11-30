@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { build, type BuildResult } from '../domain/build'
 import { findBlock, findConnection } from '../domain/catalog'
 import { cleanName, fitToCatalog, MAX_NAME_LENGTH, projectFilename, serializeProject, type Project } from '../domain/project'
-import type { Arrangement, BlockId, Catalog } from '../domain/types'
+import type { Arrangement, BlockId, Catalog, SettingValues } from '../domain/types'
 import { garagePath } from '../route'
 import { loadProject, saveProject } from '../storage'
 import type { BlockNode } from './BlockNodeView'
@@ -43,11 +43,14 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
   )
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(
     opened.connections.map(([source, target]) => ({
-      id: `${source}-${target}`, source, target, label: findConnection(catalog, [source, target])?.title,
+      id: `${source}-${target}`, type: 'link', source, target, label: findConnection(catalog, [source, target])?.title,
     })),
   )
   const [name, setName] = useState(opened.name)
-  const [focus, setFocus] = useState<Focus | null>(null)
+  const [values, setValues] = useState<SettingValues>(opened.settings)
+  const [hover, setHover] = useState<Focus | null>(null)
+  const [selectedPart, setSelectedPart] = useState<string | null>(null)
+  const side = useRef<HTMLElement>(null)
   const [built, setBuilt] = useState<{ key: string; result: BuildResult } | null>(null)
 
   const arrangement: Arrangement = {
@@ -55,7 +58,7 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
     connections: edges.map((edge) => [edge.source, edge.target] as const),
   }
   // A build result only counts for the exact arrangement it was made from.
-  const key = JSON.stringify(arrangement)
+  const key = JSON.stringify([arrangement, values])
   const result = built?.key === key ? built.result : null
 
   const project: Project = {
@@ -63,6 +66,7 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
     name: cleanName(name),
     blocks: nodes.map(({ id, position }) => ({ block: id, x: position.x, y: position.y })),
     connections: arrangement.connections,
+    settings: values,
   }
   const stored = useAutosave(project)
 
@@ -70,11 +74,13 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
     (id: BlockId, position: { x: number; y: number }) => {
       if (!findBlock(catalog, id)) return
       setNodes((current) =>
-        current.some((node) => node.id === id) ? current : [...current, blockNode(catalog, id, position)],
+        current.some((node) => node.id === id)
+          ? current
+          : [...current.map(deselect), { ...blockNode(catalog, id, position), selected: true }],
       )
-      setFocus({ kind: 'block', id })
+      setEdges((current) => current.map(deselect))
     },
-    [catalog, setNodes],
+    [catalog, setNodes, setEdges],
   )
 
   const connect = useCallback(
@@ -82,11 +88,49 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
       const pair = [connection.source, connection.target] as const
       const definition = findConnection(catalog, pair)
       if (!definition) return
-      setEdges((current) => addEdge({ ...connection, label: definition.title }, current))
-      setFocus({ kind: 'connection', pair })
+      // Drawn by LinkEdge, which picks its own sides; which dots were used doesn't matter.
+      const link = { ...connection, sourceHandle: null, targetHandle: null, type: 'link', label: definition.title, selected: true }
+      setEdges((current) => addEdge(link, current.map(deselect)))
+      setNodes((current) => current.map(deselect))
+      setHover(null)
     },
-    [catalog, setEdges],
+    [catalog, setEdges, setNodes],
   )
+
+  const selectPart = useCallback(
+    (part: string | null) => {
+      setSelectedPart(part)
+      if (part === null) return
+      setNodes((current) => current.map(deselect))
+      setEdges((current) => current.map(deselect))
+    },
+    [setNodes, setEdges],
+  )
+
+  const changeSetting = (id: string, value: string) => {
+    const isDefault = catalog.settings.some((setting) => setting.id === id && setting.default === value)
+    // Only changed settings are kept.
+    setValues((current) => Object.fromEntries([
+      ...Object.entries(current).filter(([other]) => other !== id),
+      ...(isDefault ? [] : [[id, value]]),
+    ]))
+  }
+
+  // Passing over a block must not take away the field being typed in.
+  const preview = useCallback((focus: Focus | null) => {
+    if (focus && side.current?.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return
+    setHover(focus)
+  }, [])
+
+  const selectedNode = nodes.find((node) => node.selected)
+  const selectedEdge = edges.find((edge) => edge.selected)
+  const selection: Focus | null = selectedNode
+    ? { kind: 'block', id: selectedNode.id }
+    : selectedEdge
+      ? { kind: 'connection', pair: [selectedEdge.source, selectedEdge.target] }
+      : selectedPart !== null
+        ? { kind: 'part', id: selectedPart }
+        : null
 
   return (
     <div className={styles.editor}>
@@ -117,19 +161,32 @@ function ProjectEditor({ opened, notices, catalog }: { opened: Project; notices:
         onEdgesChange={onEdgesChange}
         onConnect={connect}
         onAddBlock={addBlock}
-        onFocus={setFocus}
+        values={values}
+        selectedPart={selection?.kind === 'part' ? selection.id : null}
+        onSelectPart={selectPart}
+        onHover={preview}
       />
-      <aside className={styles.side} aria-label="Details">
+      <aside ref={side} className={styles.side} aria-label="Details">
         {notices.length > 0 && <ul className={styles.notices}>{notices.map((notice, i) => <li key={i}>{notice}</li>)}</ul>}
-        <DetailsPanel catalog={catalog} placed={arrangement.blocks} focus={focus} />
+        <DetailsPanel
+          catalog={catalog}
+          placed={arrangement.blocks}
+          focus={hover ?? selection}
+          values={values}
+          onChangeSetting={changeSetting}
+        />
         <BuildPanel
           base={catalog.base}
           result={result}
-          onBuild={() => setBuilt({ key, result: build(arrangement, catalog) })}
+          onBuild={() => setBuilt({ key, result: build(arrangement, catalog, values) })}
         />
       </aside>
     </div>
   )
+}
+
+function deselect<T extends { selected?: boolean }>(item: T): T {
+  return item.selected ? { ...item, selected: false } : item
 }
 
 function blockNode(catalog: Catalog, id: BlockId, position: { x: number; y: number }): BlockNode {
@@ -139,7 +196,7 @@ function blockNode(catalog: Catalog, id: BlockId, position: { x: number; y: numb
 
 /** Saves shortly after the last change, and at once when the editor or page is left. */
 function useAutosave(project: Project): 'saved' | 'saving' | 'failed' {
-  const content = JSON.stringify([project.name, project.blocks, project.connections])
+  const content = JSON.stringify([project.name, project.blocks, project.connections, project.settings])
   const [outcome, setOutcome] = useState({ content, ok: true })
   const latest = useRef({ content, project, savedContent: content })
 

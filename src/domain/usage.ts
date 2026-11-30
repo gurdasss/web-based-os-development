@@ -25,6 +25,9 @@ It lists only the options that were chosen; Buildroot fills in the defaults.
    This writes the full \`.config\`. The results are placed in \`output/images/\`.
 3. See \`board/qemu/x86_64/readme.txt\` in the Buildroot tree for the command that boots it in QEMU.
 
+If you reuse a Buildroot tree that was already built with another config, run \`make clean\` first:
+Buildroot does not rebuild everything that a changed option affects.
+
 On WSL, Buildroot rejects a \`PATH\` containing spaces (Windows directories). Remove those entries first:
 
 \`\`\`sh

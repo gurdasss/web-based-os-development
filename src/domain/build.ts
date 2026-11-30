@@ -1,6 +1,7 @@
 import { findBlock, findConnection, pairKey } from './catalog'
 import { mergeConfig, serializeConfig } from './config'
-import type { Arrangement, Catalog, Combination } from './types'
+import { activeSettings, describeSetting, isCustom, settingOptions, settingProblem, settingValue } from './settings'
+import type { Arrangement, Catalog, Combination, SettingValues } from './types'
 
 export type BuildIssueCode =
   | 'catalog-empty'
@@ -10,6 +11,7 @@ export type BuildIssueCode =
   | 'no-matching-combination'
   | 'missing-connection'
   | 'config-conflict'
+  | 'invalid-setting'
 
 export interface BuildIssue {
   code: BuildIssueCode
@@ -17,7 +19,8 @@ export interface BuildIssue {
 }
 
 export type BuildResult =
-  | { ok: true; combination: Combination; config: string }
+  /** `custom` describes settings that differ from what was booted. */
+  | { ok: true; combination: Combination; config: string; custom: string[] }
   | { ok: false; issues: BuildIssue[] }
 
 /**
@@ -25,9 +28,10 @@ export type BuildResult =
  * - its blocks must be exactly those of one combination,
  * - every connection that combination requires must be drawn,
  * - other connections are allowed only if the catalog describes them.
+ * Settings may differ from what was booted, within their limits; the result says which.
  * Nothing is exported unless all of that holds.
  */
-export function build(arrangement: Arrangement, catalog: Catalog): BuildResult {
+export function build(arrangement: Arrangement, catalog: Catalog, values: SettingValues = {}): BuildResult {
   if (catalog.combinations.length === 0) {
     return fail('catalog-empty', 'No known-good combinations exist yet. They come from the grounding phase.')
   }
@@ -72,8 +76,22 @@ export function build(arrangement: Arrangement, catalog: Catalog): BuildResult {
     issues.push({ code: 'config-conflict', message: `${label(a)} and ${label(b)} disagree on ${option}.` })
   }
 
+  // Also a safety check: Buildroot runs some of these values through a shell.
+  const settings = activeSettings(catalog, arrangement.blocks)
+  for (const setting of settings) {
+    const problem = settingProblem(setting, settingValue(setting, values))
+    if (problem) issues.push({ code: 'invalid-setting', message: `${setting.label}: ${problem}` })
+  }
+
   if (issues.length > 0) return { ok: false, issues }
-  return { ok: true, combination, config: serializeConfig(catalog.base, config) }
+  return {
+    ok: true,
+    combination,
+    config: serializeConfig(catalog.base, { ...config, ...settingOptions(settings, values) }),
+    custom: settings
+      .filter((setting) => isCustom(setting, values))
+      .map((setting) => `${setting.label}: ${describeSetting(setting, values)}`),
+  }
 }
 
 function fail(code: BuildIssueCode, message: string): BuildResult {

@@ -6,7 +6,7 @@ export interface Rect {
 }
 
 /** Room for blocks above the foundation when nothing is placed, in canvas units. */
-const AREA: Rect = { x: 0, y: 0, width: 880, height: 300 }
+const AREA: Rect = { x: 0, y: 0, width: 1080, height: 360 }
 const PADDING = 40
 export const HEADER = 64
 export const ROW = 66

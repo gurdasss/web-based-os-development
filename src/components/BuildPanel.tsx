@@ -26,7 +26,15 @@ export function BuildPanel({ base, result, onBuild }: Props) {
         )}
         {result?.ok && (
           <>
-            <p className={styles.valid}>Valid combination: {result.combination.label}</p>
+            <p className={styles.valid}>
+              {result.custom.length > 0 ? 'Tested combination, custom settings' : 'Tested combination'}: {result.combination.label}
+            </p>
+            {result.custom.length > 0 && (
+              <div className={styles.custom}>
+                <p>These settings have not been booted:</p>
+                <ul>{result.custom.map((line) => <li key={line}>{line}</li>)}</ul>
+              </div>
+            )}
             <button type="button" onClick={() => downloadText(CONFIG_FILENAME, result.config)}>
               Download {CONFIG_FILENAME}
             </button>

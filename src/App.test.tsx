@@ -172,6 +172,35 @@ describe('editor', () => {
     expect(screen.getByText('What the part is.')).toBeDefined()
   })
 
+  it('changes a setting of a selected part, builds with it and saves it', () => {
+    const { unmount } = edit(project({
+      blocks: [{ block: 'a', x: 0, y: 0 }, { block: 'b', x: 1, y: 1 }], connections: [['a', 'b']],
+    }))
+    const part = screen.getByRole('button', { name: /^Part/ })
+    fireEvent.mouseEnter(part)
+    fireEvent.click(part)
+    fireEvent.mouseLeave(part)
+    const size = () => screen.getByLabelText('Size') as HTMLInputElement
+    fireEvent.change(size(), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Build' }))
+    expect(screen.getAllByText(/Use a whole number of MiB/).length).toBeGreaterThan(1)
+    fireEvent.change(size(), { target: { value: '80' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Build' }))
+    expect(screen.getByText(/Tested combination, custom settings/)).toBeDefined()
+    expect(screen.getByText('Size: 80 MiB')).toBeDefined()
+    unmount()
+    expect(listProjects()[0]?.settings).toEqual({ size: '80' })
+  })
+
+  it('goes back to the tested value with Reset and stores nothing', () => {
+    edit(project({ settings: { size: '80' } }))
+    fireEvent.click(screen.getByRole('button', { name: /^Part/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Size' }))
+    expect((screen.getByLabelText('Size') as HTMLInputElement).value).toBe('60')
+    goTo('#/')
+    expect(listProjects()[0]?.settings).toEqual({})
+  })
+
   it('says when a project does not exist', () => {
     window.location.hash = '#/p/nope'
     render(<App catalog={fixtureCatalog} />)

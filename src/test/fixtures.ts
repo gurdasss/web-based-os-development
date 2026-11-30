@@ -9,10 +9,20 @@ export const fixtureCatalog: Catalog = {
     layers: [
       {
         label: 'Layer',
-        parts: [{ id: 'part', label: 'Part', value: 'plain', what: 'What the part is.', options: { BR2_BASE: true, BR2_DEFAULTED: true } }],
+        parts: [{ id: 'part', label: 'Part', value: 'plain', what: 'What the part is.', options: { BR2_BASE: true, BR2_DEFAULTED: true, BR2_SIZE: '60M' } }],
       },
     ],
   },
+  settings: [
+    {
+      id: 'size', owner: { kind: 'part', id: 'part' }, label: 'Size', help: 'Size help.', option: 'BR2_SIZE',
+      default: '60', kind: 'mebibytes', min: 10, max: 100,
+    },
+    {
+      id: 'name', owner: { kind: 'block', id: 'a' }, label: 'Name', help: 'Name help.', option: 'BR2_OVERRIDABLE',
+      default: 'a', kind: 'text', pattern: /^[a-z]+$/, rule: 'Lowercase letters only.', maxLength: 10,
+    },
+  ],
   blocks: [
     {
       id: 'a', label: 'Block A', category: 'One', what: 'What A is.', why: 'Why A.',

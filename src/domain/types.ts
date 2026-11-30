@@ -55,8 +55,27 @@ export interface BaseConfig {
   layers: readonly { label: string; parts: readonly BasePart[] }[]
 }
 
+/** Something the user may change, within limits. Values are kept as typed, as strings. */
+export type Setting = {
+  id: string
+  /** The base part or block whose details show it. */
+  owner: { kind: 'part' | 'block'; id: string }
+  label: string
+  help: string
+  option: string
+  /** The value that was booted. */
+  default: string
+} & (
+  | { kind: 'text'; pattern: RegExp; rule: string; maxLength: number }
+  | { kind: 'mebibytes'; min: number; max: number }
+)
+
+/** Changed settings by id. */
+export type SettingValues = Readonly<Record<string, string>>
+
 export interface Catalog {
   base: BaseConfig
+  settings: readonly Setting[]
   blocks: readonly BlockDefinition[]
   connections: readonly ConnectionDefinition[]
   combinations: readonly Combination[]

@@ -48,10 +48,17 @@ export const base: BaseConfig = {
           options: { BR2_PACKAGE_BUSYBOX: true, BR2_SYSTEM_BIN_SH_BUSYBOX: true },
         },
         {
+          id: 'hostname',
+          label: 'Hostname',
+          value: 'buildroot',
+          what: 'The name this system gives itself.',
+          options: { BR2_TARGET_GENERIC_HOSTNAME: 'buildroot' },
+        },
+        {
           id: 'rootfs',
           label: 'Root filesystem',
           value: 'ext2',
-          what: 'The 60 MiB disk image that holds every file of the system.',
+          what: 'The disk image that holds every file of the system.',
           options: { BR2_TARGET_ROOTFS_EXT2: true, BR2_TARGET_ROOTFS_EXT2_SIZE: '60M' },
         },
         {

@@ -6,6 +6,7 @@ const sample: Project = {
   ...createProject('  My   OS ', catalog.base.buildrootVersion, 1000),
   blocks: [{ block: 'a', x: 1, y: 2 }, { block: 'b', x: 3.5, y: -4 }],
   connections: [['b', 'a']],
+  settings: { size: '80' },
 }
 const error = (change: object | string) => {
   const result = parseProject(typeof change === 'string' ? change : JSON.stringify({ ...sample, ...change }))
@@ -23,10 +24,10 @@ describe('project files', () => {
     expect(error('nope')).toContain('not valid JSON')
     expect(error('[]')).toContain('not an OS Builder project')
     expect(error('x'.repeat(1_000_001))).toContain('too large')
-    expect(error({ version: 2 })).toContain('different version')
+    expect(error({ version: 3 })).toContain('different version')
     for (const change of [
       { id: 5 }, { id: '' }, { updatedAt: 'now' }, { blocks: {} }, { blocks: [{ block: 'a', x: null, y: 0 }] },
-      { blocks: [{ block: 'a', x: 0, y: 0 }, { block: 'a', x: 1, y: 1 }] }, { connections: [['a']] }, { connections: [[1, 2]] },
+      { blocks: [{ block: 'a', x: 0, y: 0 }, { block: 'a', x: 1, y: 1 }] }, { connections: [['a']] }, { settings: undefined }, { settings: { size: 80 } }, { settings: { size: 'x'.repeat(201) } }, { connections: [[1, 2]] },
     ]) {
       expect(error(change)).toContain('damaged')
     }
@@ -39,12 +40,19 @@ describe('project files', () => {
         buildrootVersion: 'old',
         blocks: [...sample.blocks, { block: 'gone', x: 0, y: 0 }, { block: 'c', x: 0, y: 0 }],
         connections: [['a', 'b'], ['b', 'a'], ['a', 'gone'], ['a', 'c']],
+        settings: { size: '80', gone: '1' },
       },
       catalog,
     )
     expect(project.blocks.map(({ block }) => block)).toEqual(['a', 'b', 'c'])
     expect(project.connections).toEqual([['a', 'b']])
-    expect(notices).toHaveLength(4)
+    expect(project.settings).toEqual({ size: '80' })
+    expect(notices).toHaveLength(5)
+  })
+
+  it('reads version 1 files, which had no settings', () => {
+    const old = { ...sample, version: 1, settings: undefined }
+    expect(parseProject(JSON.stringify(old))).toEqual({ ok: true, project: { ...sample, settings: {} } })
   })
 
   it('copies under a new id', () => {

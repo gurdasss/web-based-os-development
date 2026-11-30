@@ -1,5 +1,6 @@
 import type { Catalog } from '../domain/types'
 import { base } from './base'
+import { settings } from './settings'
 
 /**
  * Blocks, connections and combinations are added only from results recorded in
@@ -8,12 +9,13 @@ import { base } from './base'
  */
 export const catalog: Catalog = {
   base,
+  settings,
   blocks: [
     {
       id: 'dhcp',
-      label: 'DHCP on eth0',
+      label: 'DHCP client',
       category: 'Networking',
-      what: 'Asks the network for an address for the eth0 interface at boot, using the DHCP protocol.',
+      what: 'Asks the network for an address for one network interface at boot, using the DHCP protocol.',
       why:
         'The network driver alone does not give the system an address. Without one, eth0 exists but stays ' +
         'unconfigured, and services on this system cannot be reached from outside.',

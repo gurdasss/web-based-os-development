@@ -100,10 +100,15 @@ baseline, ext4, dropbear, and dropbear without DHCP each built and booted.
    Buildroot options.
 4. Connecting two blocks surfaces an explanation of the resulting
    functionality/combination.
-5. A "Build" action validates the current arrangement against the known
+   Connections mean "works with" and have no direction: the tool describes
+   what a system contains, not steps that run in order.
+5. Selecting a block or a part of the base system shows its settings, such
+   as hostname, image size and network interface. Each has limits; changing
+   one is allowed but labelled as not booted.
+6. A "Build" action validates the current arrangement against the known
    curated set of valid combinations and, if valid, generates a real
    Buildroot `.config` file reflecting those choices.
-6. User downloads the `.config` file and a short README explaining how to
+7. User downloads the `.config` file and a short README explaining how to
    use it with a real Buildroot checkout (import with
    `make defconfig BR2_DEFCONFIG=<file>`, then `make`) to actually produce
    a bootable system.

@@ -54,4 +54,43 @@ describe('build', () => {
   it('reports an empty catalog', () => {
     expect(codes(run({ blocks: [], connections: [] }, { ...shipped, combinations: [] }))).toEqual(['catalog-empty'])
   })
+
+  describe('settings', () => {
+    const ab: Arrangement = { blocks: ['a', 'b'], connections: [['a', 'b']] }
+
+    it('exports nothing extra and reports nothing at the defaults', () => {
+      expect(build(ab, catalog, { size: '60', name: 'a' })).toEqual(run(ab))
+      expect(run(ab)).toMatchObject({ ok: true, custom: [] })
+    })
+
+    it('exports changed settings and says which', () => {
+      const result = build(ab, catalog, { size: '80', name: 'z' })
+      expect(result).toMatchObject({ ok: true, custom: ['Size: 80 MiB', 'Name: z'] })
+      expect(result.ok && result.config).toContain('BR2_OVERRIDABLE="z"')
+      expect(result.ok && result.config).toContain('BR2_SIZE="80M"')
+    })
+
+    it('refuses values outside the limits', () => {
+      for (const size of ['9', '101', '', '6e1', '-60', '60.5', ' 60', '060']) {
+        expect(codes(build(ab, catalog, { size }))).toEqual(['invalid-setting'])
+      }
+      expect(codes(build(ab, catalog, { name: 'A b' }))).toEqual(['invalid-setting'])
+    })
+
+    it('ignores settings of blocks that are not placed', () => {
+      const bOnly: Catalog = {
+        ...catalog, combinations: [{ id: 'b', label: 'B', blocks: ['b'], requiredConnections: [], evidence: 'test' }],
+      }
+      expect(build({ blocks: ['b'], connections: [] }, bOnly, { name: '$(x)' })).toMatchObject({ ok: true, custom: [] })
+    })
+
+    it('never lets shell syntax through the shipped settings', () => {
+      const bad = ['$(id)', '`id`', 'a;b', 'a b', 'a"b', "a'b", 'a\nb', 'a|b', 'a/b', 'a&b', '$HOME', '', '-a', 'a\n']
+      for (const value of bad) {
+        for (const id of shipped.settings.map((setting) => setting.id)) {
+          expect(codes(build({ blocks: ['dhcp'], connections: [] }, shipped, { [id]: value }))).toEqual(['invalid-setting'])
+        }
+      }
+    })
+  })
 })

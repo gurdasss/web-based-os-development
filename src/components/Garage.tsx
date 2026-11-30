@@ -154,7 +154,7 @@ interface CardProps {
 function ProjectCard({ project, catalog, onDuplicate, onRename, onDelete }: CardProps) {
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view')
   const fitted = fitToCatalog(project, catalog).project
-  const ready = build(arrangementOf(fitted), catalog).ok
+  const ready = build(arrangementOf(fitted), catalog, fitted.settings).ok
 
   return (
     <li className={styles.card}>

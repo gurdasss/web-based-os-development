@@ -35,12 +35,15 @@ TypeScript is held at 6.0.x because typescript-eslint doesn't support 7 yet.
 Rules spanning several files:
 
 - The exported file is in defconfig form (chosen options only); the user's Buildroot expands it with `make defconfig BR2_DEFCONFIG=...`.
-- Valid means: blocks exactly equal a combination, its required connections are drawn, and any extra connections are described in the catalog. Connections are undirected (`pairKey`).
+- Valid means: blocks exactly equal a combination, its required connections are drawn, any extra connections are described in the catalog, and settings are within limits. Connections are undirected (`pairKey`).
 - A combination is listed only if that exact set of blocks was booted, with `evidence` naming the experiment; `catalog.test.ts` checks the exports.
 - The base system drawn behind the blocks (`BaseSystem.tsx`) is `base.layers`: display only, never exported, and taken from experiment results. A block that alters a part says so in `changes`. It is drawn in React Flow's viewport portal, not as a node, so it never enters the arrangement.
+- Settings (`src/catalog/settings.ts`, logic in `src/domain/settings.ts`) belong to a base part or a block. Defaults are the booted values and only changed ones are stored and exported. Buildroot pastes some into shell commands and projects can be imported from strangers, so text patterns must admit only plain characters; `build()` enforces them, not just the form.
+- Details follow the selection; hovering only previews. A focused settings field must not be replaced by a hover.
+- Wires are undirected in the UI too: identical handles on every side (`ConnectionMode.Loose`), and `LinkEdge` picks the sides.
 - Blocks may override the base; two blocks disagreeing on an option is an error, never last-wins.
 - A React Flow node's id is its block id, so a block can be placed only once.
-- Build results are tied to the arrangement they came from and disappear when it changes.
+- Build results are tied to the arrangement and settings they came from and disappear when it changes.
 - Pie directions are muscle memory: never move an existing category's slot, and keep placed blocks in their slot (disabled).
 - Right click (search) and hold/flick (pie) are told apart with pointer events, not `contextmenu`, which Windows fires on release.
 - Opening a project must not save it: content the catalog lacks stays in storage until the user edits.

@@ -1,11 +1,11 @@
 import {
-  Background, Controls, ReactFlow, useReactFlow,
-  type Connection, type Edge, type NodeTypes, type OnConnectEnd, type OnEdgesChange, type OnNodesChange,
+  Background, ConnectionMode, Controls, ReactFlow, useReactFlow,
+  type Connection, type Edge, type EdgeTypes, type NodeTypes, type OnConnectEnd, type OnEdgesChange, type OnNodesChange,
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { findConnection, pairKey } from '../domain/catalog'
-import type { Arrangement, BlockId, Catalog } from '../domain/types'
+import type { Arrangement, BlockId, Catalog, SettingValues } from '../domain/types'
 import { pieItems } from '../pie/layout'
 import type { Action } from '../search/search'
 import { BlockNodeView, type BlockNode } from './BlockNodeView'
@@ -13,10 +13,12 @@ import { baseRegion } from './baseLayout'
 import { BaseSystem } from './BaseSystem'
 import styles from './Canvas.module.css'
 import type { Focus } from './DetailsPanel'
+import { LinkEdge } from './LinkEdge'
 import { FLICK, PieMenu } from './PieMenu'
 import { SearchMenu } from './SearchMenu'
 
 const nodeTypes: NodeTypes = { block: BlockNodeView }
+const edgeTypes: EdgeTypes = { link: LinkEdge }
 // Roughly half a block, so a new one lands centred where the menu was opened.
 const HALF_BLOCK = { x: 90, y: 27 }
 const STACK_STEP = 80
@@ -43,20 +45,18 @@ interface Props {
   onEdgesChange: OnEdgesChange
   onConnect: (connection: Connection) => void
   onAddBlock: (id: BlockId, position: Point) => void
-  onFocus: (focus: Focus) => void
-}
-
-/** A wire dropped on empty canvas, waiting for its other end. */
-interface Wire {
-  from: BlockId
-  fromSource: boolean
+  values: SettingValues
+  selectedPart: string | null
+  onSelectPart: (part: string | null) => void
+  /** Shown in the details while it lasts; null goes back to the selection. */
+  onHover: (focus: Focus | null) => void
 }
 
 type Menu =
   | { kind: 'pie'; key: number; at: Point }
-  | { kind: 'search'; key: number; at: Point; wire: Wire | null; added: number }
+  | { kind: 'search'; key: number; at: Point; from: BlockId | null; added: number }
 
-export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEdgesChange, onConnect, onAddBlock, onFocus }: Props) {
+export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEdgesChange, onConnect, onAddBlock, values, selectedPart, onSelectPart, onHover }: Props) {
   const { screenToFlowPosition, fitBounds } = useReactFlow()
   const canvas = useRef<HTMLElement>(null)
   const pointer = useRef<Point | null>(null)
@@ -77,10 +77,13 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
     const bounds = canvas.current!.getBoundingClientRect()
     return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
   }, [])
-  const openSearch = useCallback((at: Point, wire: Wire | null = null) => {
-    setMenu((previous) => ({ kind: 'search', key: (previous?.key ?? 0) + 1, at, wire, added: 0 }))
+  const openSearch = useCallback((at: Point, from: BlockId | null = null) => {
+    setMenu((previous) => ({ kind: 'search', key: (previous?.key ?? 0) + 1, at, from, added: 0 }))
   }, [])
-  const closeMenu = useCallback(() => setMenu(null), [])
+  const closeMenu = useCallback(() => {
+    setMenu(null)
+    onHover(null)
+  }, [onHover])
 
   useEffect(() => {
     if (menuOpen) return
@@ -142,22 +145,21 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
 
   const pickFromSearch = (open: Extract<Menu, { kind: 'search' }>, id: BlockId, action: Action, keepOpen: boolean) => {
     if (action !== 'connect') addAt(id, open.at, open.added * STACK_STEP)
-    if (open.wire && action !== 'add') {
-      const { from, fromSource } = open.wire
-      const [source, target] = fromSource ? [from, id] : [id, from]
-      onConnect({ source, target, sourceHandle: null, targetHandle: null })
+    if (open.from !== null && action !== 'add') {
+      onConnect({ source: open.from, target: id, sourceHandle: null, targetHandle: null })
     }
-    setMenu(keepOpen ? { ...open, added: open.added + (action === 'connect' ? 0 : 1) } : null)
+    if (keepOpen) setMenu({ ...open, added: open.added + (action === 'connect' ? 0 : 1) })
+    else closeMenu()
   }
 
-  const onConnectEnd: OnConnectEnd = (event, { fromNode, fromHandle, toNode }) => {
-    if (!fromNode || !fromHandle || toNode) return
+  const onConnectEnd: OnConnectEnd = (event, { fromNode, toNode }) => {
+    if (!fromNode || toNode) return
     const end = 'changedTouches' in event ? event.changedTouches[0] : event
     if (!end) return
     const at = { x: end.clientX, y: end.clientY }
     const bounds = canvas.current!.getBoundingClientRect()
     if (at.x < bounds.left || at.x > bounds.right || at.y < bounds.top || at.y > bounds.bottom) return
-    openSearch(at, { from: fromNode.id, fromSource: fromHandle.type === 'source' })
+    openSearch(at, fromNode.id)
   }
 
   const isValidConnection = useCallback(
@@ -193,16 +195,19 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        connectionMode={ConnectionMode.Loose}
         className="dark"
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onConnectEnd={onConnectEnd}
         isValidConnection={isValidConnection}
-        onNodeMouseEnter={(_, node) => onFocus({ kind: 'block', id: node.id })}
-        onNodeClick={(_, node) => onFocus({ kind: 'block', id: node.id })}
-        onEdgeMouseEnter={(_, edge) => onFocus({ kind: 'connection', pair: [edge.source, edge.target] })}
-        onEdgeClick={(_, edge) => onFocus({ kind: 'connection', pair: [edge.source, edge.target] })}
+        onNodeMouseEnter={(_, node) => onHover({ kind: 'block', id: node.id })}
+        onNodeMouseLeave={() => onHover(null)}
+        onEdgeMouseEnter={(_, edge) => onHover({ kind: 'connection', pair: [edge.source, edge.target] })}
+        onEdgeMouseLeave={() => onHover(null)}
+        onPaneClick={() => onSelectPart(null)}
         deleteKeyCode={menuOpen ? null : ['Delete', 'Backspace']}
         panOnDrag={[0, 1]}
         panActivationKeyCode={null}
@@ -216,7 +221,10 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
           placed={arrangement.blocks}
           region={region}
           foundationTop={foundationTop}
-          onFocus={onFocus}
+          values={values}
+          selected={selectedPart}
+          onHover={(id) => onHover(id === null ? null : { kind: 'part', id })}
+          onSelect={onSelectPart}
         />
         <Controls showInteractive={false} onFitView={() => void fitBounds(region, FIT)} />
       </ReactFlow>
@@ -246,7 +254,7 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
             addAt(id, menu.at)
             closeMenu()
           }}
-          onHighlight={(id) => onFocus({ kind: 'block', id })}
+          onHighlight={(id) => onHover({ kind: 'block', id })}
         />
       )}
       {menu?.kind === 'search' && (
@@ -254,12 +262,12 @@ export function Canvas({ catalog, nodes, edges, arrangement, onNodesChange, onEd
           key={menu.key}
           catalog={catalog}
           arrangement={arrangement}
-          from={menu.wire?.from ?? null}
+          from={menu.from}
           bounds={canvas.current!.getBoundingClientRect()}
           at={menu.at}
           onClose={closeMenu}
           onPick={(id, action, keepOpen) => pickFromSearch(menu, id, action, keepOpen)}
-          onHighlight={(id) => onFocus({ kind: 'block', id })}
+          onHighlight={(id) => onHover({ kind: 'block', id })}
         />
       )}
     </main>

@@ -33,6 +33,7 @@ describe('base parts', () => {
         ...fixtureCatalog,
         base: { ...base, layers: [{ label: 'L', parts: [{ id: 'other', label: '', value: '', what: '', options: { BR2_BASE: false } }] }] },
         blocks,
+        settings: [],
       }),
     ).toEqual(['Base part "other": BR2_BASE differs from the base', 'Block "a": unknown base part "part"'])
   })
@@ -42,5 +43,24 @@ describe('base parts', () => {
     expect(partChange(fixtureCatalog, 'part', ['b', 'a'])).toMatchObject({ block: { id: 'a' }, value: 'fancy' })
     expect(findPart(fixtureCatalog, 'nope')).toBeUndefined()
     expect(partChange(shipped, 'rootfs', ['ext4'])?.value).toContain('ext4')
+  })
+})
+
+describe('setting checks', () => {
+  it('report settings that contradict the catalog', () => {
+    const size = fixtureCatalog.settings[0]!
+    expect(
+      checkCatalog({
+        ...fixtureCatalog,
+        settings: [size, { ...size, default: '5' }, { ...size, id: 'x', owner: { kind: 'block', id: 'zzz' }, option: 'BR2_B' }],
+      }),
+    ).toEqual([
+      'Duplicate setting id "size"',
+      'Setting "size": BR2_SIZE already has a setting',
+      'Setting "size": its default breaks its own rule',
+      'Setting "size": its part does not have BR2_SIZE at the default',
+      'Setting "x": unknown block "zzz"',
+      'Setting "x": block "b" also sets BR2_B',
+    ])
   })
 })
